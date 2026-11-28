@@ -53,7 +53,7 @@ export const AbiAiGuide: React.FC<AbiAiGuideProps> = ({ isOpen, onClose }) => {
     } else if (lower.includes('ai') || lower.includes('llm') || lower.includes('nvidia')) {
       replyText = `Abhishek's AI work includes integrating NVIDIA LLM APIs into FlowSync for automated sprint task risk scoring, and building Echo Desktop AI (cross-platform Electron application with companion browser extensions for intelligent context workflows).`;
     } else if (lower.includes('experience') || lower.includes('innspark')) {
-      replyText = `Abhishek has 3+ years of software development experience and works as an Analyst at InnSpark Solutions Pvt. Ltd. (June 2023 – Present) in Software Development, contributing to application development, feature implementation, integrations, debugging, testing and technical problem solving.`;
+      replyText = `Abhishek has 3+ years of software development experience and previously worked as an Analyst at InnSpark Solutions Pvt. Ltd. (Jun 2023 – Nov 2026) in Software Development, contributing to application development, feature implementation, integrations, debugging, testing and technical problem solving.`;
     } else if (lower.includes('tech') || lower.includes('stack')) {
       replyText = `His technical stack includes:
 • Frontend: JavaScript (ES6+), React.js, Vite, HTML5, CSS3, Responsive UI

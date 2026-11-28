@@ -561,13 +561,23 @@ export class DistrictFreeRoamNavigator {
   };
 
   private static readonly HQ_INTERIOR_AABBS: BuildingCollider[] = [
+    // Zone 1: Identity Atrium Monolith (North wall center)
     {
-      id: 'hq-reception-desk',
-      name: 'HQ Reception Desk',
-      minX: -1.7,
-      maxX: 1.7,
-      minZ: -0.75,
-      maxZ: 0.05,
+      id: 'hq-identity-monolith',
+      name: 'Identity Atrium Monolith',
+      minX: -2.8,
+      maxX: 2.8,
+      minZ: -0.95,
+      maxZ: -0.05,
+    },
+    // Zone 3: East Professional Journey Timeline Console
+    {
+      id: 'hq-journey-wall',
+      name: 'Professional Journey Timeline',
+      minX: 6.2,
+      maxX: 7.75,
+      minZ: 0.4,
+      maxZ: 4.4,
     },
   ];
 
@@ -575,6 +585,12 @@ export class DistrictFreeRoamNavigator {
     { id: 'hq-revolving-drum', name: 'Revolving Door Drum', x: 0, z: 8.6, radius: 1.3 },
     { id: 'hq-column-west', name: 'West Perimeter Pilaster', x: -7.6, z: 4.5, radius: 0.32 },
     { id: 'hq-column-east', name: 'East Perimeter Pilaster', x: 7.6, z: 4.5, radius: 0.32 },
+    // Zone 2: Three Project Exhibition Plinths (West Wing)
+    { id: 'hq-proj-flowsync', name: 'FlowSync Plinth', x: -5.6, z: 1.8, radius: 0.65 },
+    { id: 'hq-proj-echo', name: 'Echo Desktop AI Plinth', x: -6.0, z: 3.8, radius: 0.65 },
+    { id: 'hq-proj-vts', name: 'VTS Plinth', x: -5.6, z: 5.8, radius: 0.65 },
+    // Zone 4: Technology Lab Table (South-East)
+    { id: 'hq-tech-lab', name: 'Technology Lab Table', x: 5.0, z: 5.7, radius: 0.95 },
   ];
 
   /**
@@ -596,6 +612,57 @@ export class DistrictFreeRoamNavigator {
       DistrictFreeRoamNavigator.HQ_INTERIOR_AABBS,
       DistrictFreeRoamNavigator.HQ_INTERIOR_CIRCLES,
       DistrictFreeRoamNavigator.HQ_INTERIOR_BOUNDS
+    );
+  }
+
+  private static readonly SKILLS_INTERIOR_BOUNDS: DistrictBounds = {
+    minX: -48.1,
+    maxX: -31.9,
+    minZ: -8.1,
+    maxZ: 8.1,
+  };
+
+  private static readonly SKILLS_INTERIOR_AABBS: BuildingCollider[] = [
+    { id: 'skills-partition-north', name: 'North Glass Partition', minX: -0.15, maxX: 0.15, minZ: -7.4, maxZ: -5.0 },
+    { id: 'skills-partition-south', name: 'South Glass Partition', minX: -0.15, maxX: 0.15, minZ: 5.0, maxZ: 7.4 },
+    { id: 'skills-partition-west', name: 'West Glass Partition', minX: -7.4, maxX: -5.0, minZ: -0.15, maxZ: 0.15 },
+  ].map((b) => ({
+    ...b,
+    minX: b.minX - 40.0,
+    maxX: b.maxX - 40.0,
+  }));
+
+  private static readonly SKILLS_INTERIOR_CIRCLES: CircleCollider[] = [
+    { id: 'skills-central-core', name: 'Central Technology Core', x: -40.0, z: 0.0, radius: 1.35 },
+    { id: 'skills-zone-frontend', name: 'Frontend Zone', x: -44.2, z: -4.4, radius: 1.05 },
+    { id: 'skills-zone-mobile', name: 'Mobile Zone', x: -44.2, z: 4.4, radius: 1.05 },
+    { id: 'skills-zone-backend', name: 'Backend Zone', x: -36.8, z: -4.6, radius: 1.05 },
+    { id: 'skills-zone-ai', name: 'Python & AI Zone', x: -36.8, z: 4.6, radius: 1.05 },
+    { id: 'skills-col-nw', name: 'NW Column', x: -47.8, z: -7.8, radius: 0.35 },
+    { id: 'skills-col-sw', name: 'SW Column', x: -47.8, z: 7.8, radius: 0.35 },
+    { id: 'skills-col-ne', name: 'NE Column', x: -32.2, z: -7.8, radius: 0.35 },
+    { id: 'skills-col-se', name: 'SE Column', x: -32.2, z: 7.8, radius: 0.35 },
+  ];
+
+  /**
+   * Swept capsule wall, column, core & exhibit sliding inside Skills & Technology Tower ([-40, 0]).
+   */
+  public constrainSkillsInteriorMovement(
+    currentX: number,
+    currentZ: number,
+    desiredVx: number,
+    desiredVz: number,
+    dt: number
+  ): MovementConstraintResult {
+    return this.resolveCapsuleMovement(
+      currentX,
+      currentZ,
+      desiredVx,
+      desiredVz,
+      dt,
+      DistrictFreeRoamNavigator.SKILLS_INTERIOR_AABBS,
+      DistrictFreeRoamNavigator.SKILLS_INTERIOR_CIRCLES,
+      DistrictFreeRoamNavigator.SKILLS_INTERIOR_BOUNDS
     );
   }
 }

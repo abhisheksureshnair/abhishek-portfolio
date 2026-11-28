@@ -217,7 +217,21 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       velocityRef.current.z = 0;
       speedRef.current = 0;
       worldStore.getState().setActiveLandmarkPrompt(null);
+      worldStore.getState().setActiveInteriorBuilding('hq');
       worldStore.getState().setHqDoorsOpen(true);
+      worldStore.getState().setHqInteriorPhase('entering');
+    };
+
+    const startSkillsEntry = () => {
+      const { hqInteriorPhase } = worldStore.getState();
+      if (hqInteriorPhase !== 'outside') return;
+      hqSeqRef.current = { step: 0, doorX: 0, doorWait: 0.38 };
+      velocityRef.current.x = 0;
+      velocityRef.current.z = 0;
+      speedRef.current = 0;
+      worldStore.getState().setActiveLandmarkPrompt(null);
+      worldStore.getState().setActiveInteriorBuilding('skills');
+      worldStore.getState().setSkillsDoorsOpen(true);
       worldStore.getState().setHqInteriorPhase('entering');
     };
 
@@ -272,6 +286,10 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           startHQEntry();
           return;
         }
+        if (prompt?.id === 'skills') {
+          startSkillsEntry();
+          return;
+        }
         if (prompt && onInteractLandmark) {
           worldStore.getState().setIsInteracting(true);
           worldStore.getState().setSavedAvatarState({
@@ -303,6 +321,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('hq-enter-trigger', startHQEntry);
+    window.addEventListener('skills-enter-trigger', startSkillsEntry);
     window.addEventListener('hq-exit-trigger', startHQExit);
 
     return () => {
@@ -311,6 +330,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('hq-enter-trigger', startHQEntry);
+      window.removeEventListener('skills-enter-trigger', startSkillsEntry);
       window.removeEventListener('hq-exit-trigger', startHQExit);
     };
   }, [onInteractLandmark]);
@@ -361,15 +381,27 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         return;
       }
 
-      const enterWaypoints: [number, number, number][] = [
-        [seq.doorX, 0.22, 9.3],
-        [seq.doorX, 0.22, 7.0],
-        [0, 0.28, 3.8],
-      ];
-      const exitWaypoints: [number, number, number][] = [
-        [seq.doorX, 0.22, 7.2],
-        [seq.doorX, 0.22, 10.6],
-      ];
+      const isSkills = worldStore.getState().activeInteriorBuilding === 'skills';
+      const enterWaypoints: [number, number, number][] = isSkills
+        ? [
+            [-29.6, 0.255, 0],
+            [-32.8, 0.255, 0],
+            [-37.2, 0.255, 0],
+          ]
+        : [
+            [seq.doorX, 0.22, 9.3],
+            [seq.doorX, 0.22, 7.0],
+            [0, 0.28, 3.8],
+          ];
+      const exitWaypoints: [number, number, number][] = isSkills
+        ? [
+            [-32.8, 0.255, 0],
+            [-26.8, 0.22, 0],
+          ]
+        : [
+            [seq.doorX, 0.22, 7.2],
+            [seq.doorX, 0.22, 10.6],
+          ];
       const waypoints = hqInteriorPhase === 'entering' ? enterWaypoints : exitWaypoints;
       const target = waypoints[Math.min(seq.step, waypoints.length - 1)];
 
@@ -407,15 +439,18 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         if (seq.step < waypoints.length - 1) {
           seq.step += 1;
         } else if (hqInteriorPhase === 'entering') {
-          // Arrived at center presentation platform: face North (-Z) and enter first-person immersive view
-          _targetQuat.setFromAxisAngle(_upAxis, Math.PI);
+          _targetQuat.setFromAxisAngle(_upAxis, isSkills ? -Math.PI / 2 : Math.PI);
           quatRef.current.copy(_targetQuat);
           avatarGameplayState.isMoving = false;
           avatarGameplayState.currentSpeed = 0;
           if (rootGroupRef.current) {
             rootGroupRef.current.visible = false;
           }
-          worldStore.getState().setHqDoorsOpen(false);
+          if (isSkills) {
+            worldStore.getState().setSkillsDoorsOpen(false);
+          } else {
+            worldStore.getState().setHqDoorsOpen(false);
+          }
           worldStore.getState().setHqInteriorPhase('inside');
         } else {
           // Arrived outside doorway: restore normal city exploration with re-entry cooldown
@@ -426,6 +461,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             rootGroupRef.current.visible = true;
           }
           worldStore.getState().setHqDoorsOpen(false);
+          worldStore.getState().setSkillsDoorsOpen(false);
+          worldStore.getState().setActiveInteriorBuilding(null);
           worldStore.getState().setHqInteriorPhase('outside');
         }
       }
@@ -519,24 +556,43 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     let constraintResult;
 
     if (hqInteriorPhase === 'inside') {
-      constraintResult = navigator.constrainHQInteriorMovement(
-        prevX,
-        prevZ,
-        velocityRef.current.x,
-        velocityRef.current.z,
-        dt
-      );
-      posRef.current.x = constraintResult.x;
-      posRef.current.z = constraintResult.z;
-      const targetFloorY = navigator.getHQInteriorFloorY(posRef.current.x, posRef.current.z);
-      posRef.current.y += (targetFloorY - posRef.current.y) * Math.min(1, dt * 12.0);
+      const isSkills = worldStore.getState().activeInteriorBuilding === 'skills';
+      if (isSkills) {
+        constraintResult = navigator.constrainSkillsInteriorMovement(
+          prevX,
+          prevZ,
+          velocityRef.current.x,
+          velocityRef.current.z,
+          dt
+        );
+        posRef.current.x = constraintResult.x;
+        posRef.current.z = constraintResult.z;
+        posRef.current.y = 0.255;
 
-      // Update exit doorway proximity only when boolean state changes
-      const nearExit =
-        posRef.current.z >= 6.4 &&
-        (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
-      if (worldStore.getState().hqNearExit !== nearExit) {
-        worldStore.getState().setHqNearExit(nearExit);
+        const nearExit = posRef.current.x >= -33.4 && Math.abs(posRef.current.z) <= 1.6;
+        if (worldStore.getState().hqNearExit !== nearExit) {
+          worldStore.getState().setHqNearExit(nearExit);
+        }
+      } else {
+        constraintResult = navigator.constrainHQInteriorMovement(
+          prevX,
+          prevZ,
+          velocityRef.current.x,
+          velocityRef.current.z,
+          dt
+        );
+        posRef.current.x = constraintResult.x;
+        posRef.current.z = constraintResult.z;
+        const targetFloorY = navigator.getHQInteriorFloorY(posRef.current.x, posRef.current.z);
+        posRef.current.y += (targetFloorY - posRef.current.y) * Math.min(1, dt * 12.0);
+
+        // Update exit doorway proximity only when boolean state changes
+        const nearExit =
+          posRef.current.z >= 6.4 &&
+          (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
+        if (worldStore.getState().hqNearExit !== nearExit) {
+          worldStore.getState().setHqNearExit(nearExit);
+        }
       }
     } else {
       constraintResult = navigator.constrainMovement(
@@ -561,7 +617,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         );
         const curPrompt = worldStore.getState().activeLandmarkPrompt;
         const isHqCooldown =
-          nearbyLandmark?.id === 'hq' && performance.now() < hqExitCooldownUntilRef.current;
+          (nearbyLandmark?.id === 'hq' || nearbyLandmark?.id === 'skills') &&
+          performance.now() < hqExitCooldownUntilRef.current;
 
         if (nearbyLandmark && !isHqCooldown && (!curPrompt || curPrompt.id !== nearbyLandmark.id)) {
           worldStore.getState().setActiveLandmarkPrompt({

@@ -28,7 +28,7 @@ export const WORLD_CONFIG: WorldConfigType = {
   roadElevation: 0.02,
   curbElevation: 0.20,
   sidewalkElevation: 0.20,
-  markingsElevation: 0.025,
+  markingsElevation: 0.032,
   camera: {
     orbitSpawn: [0, 155, 205], // Cinematic high-altitude skyline panorama
     orbitTarget: [0, 0, 0],
@@ -37,7 +37,7 @@ export const WORLD_CONFIG: WorldConfigType = {
     avatarIntroSpawn: [0, 4.7, 19.01], // Slightly above and behind default HQ avatar spawn [0, 0.22, 13.8]
     avatarFov: 70,
     near: 0.5,
-    far: 2500,
+    far: 1800,
     fov: 48,
   },
 };

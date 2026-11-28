@@ -91,6 +91,18 @@ export interface SkillCategory {
   skills: string[];
 }
 
+export const INNSPARK_EMPLOYMENT = {
+  company: 'InnSpark Solutions Pvt. Ltd.',
+  officialTitle: 'Analyst — Software Development',
+  role: 'Analyst',
+  department: 'Software Development',
+  startDate: 'June 2023',
+  endDate: 'November 10, 2026',
+  period: 'June 2023 – November 10, 2026',
+  shortPeriod: 'Jun 2023 – Nov 2026',
+  status: 'Previous employment',
+} as const;
+
 export const PERSONAL_INFO = {
   name: 'Abhishek S Nair',
   monogram: 'ASN',
@@ -102,12 +114,13 @@ export const PERSONAL_INFO = {
   experienceStatement: '3+ Years of Software Development Experience',
   experienceYears: '3+',
   
-  // Exact Company Role (Official Designation at InnSpark Solutions)
-  currentRole: 'Analyst',
-  officialDesignation: 'Analyst',
-  currentDepartment: 'Software Development',
-  currentCompany: 'InnSpark Solutions Pvt. Ltd.',
-  currentPeriod: 'June 2023 – Present',
+  // Previous Company Role (Official Designation at InnSpark Solutions)
+  currentRole: INNSPARK_EMPLOYMENT.role,
+  officialDesignation: INNSPARK_EMPLOYMENT.role,
+  currentDepartment: INNSPARK_EMPLOYMENT.department,
+  currentCompany: INNSPARK_EMPLOYMENT.company,
+  currentPeriod: INNSPARK_EMPLOYMENT.shortPeriod,
+  employmentStatus: INNSPARK_EMPLOYMENT.status,
   
   // Verified About Story
   bioHeadline: 'Software Developer focused on building modern web, mobile, desktop and AI-powered applications.',
@@ -476,13 +489,13 @@ export const ALL_PROJECTS: Project[] = [
 
 // Exact Professional Experience Information (Source of Truth)
 export const PROFESSIONAL_EXPERIENCE_DATA: ExperienceItem = {
-  company: 'InnSpark Solutions Pvt. Ltd.',
-  officialTitle: 'Analyst',
-  role: 'Analyst',
-  department: 'Software Development',
-  period: 'June 2023 – Present',
+  company: INNSPARK_EMPLOYMENT.company,
+  officialTitle: INNSPARK_EMPLOYMENT.role,
+  role: INNSPARK_EMPLOYMENT.role,
+  department: INNSPARK_EMPLOYMENT.department,
+  period: INNSPARK_EMPLOYMENT.shortPeriod,
   location: 'Kerala, India',
-  type: 'Full-Time Professional Employment',
+  type: 'Full-Time Professional Employment (Previous)',
   description: 'Contributing to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving.',
   metrics: [
     { label: 'Software Development Exp', value: '3+' },
@@ -655,13 +668,13 @@ export const JOURNEY_TIMELINE: JourneyMilestone[] = [
     badge: 'Core CS Degree'
   },
   {
-    period: 'June 2023 – Present',
-    title: 'Analyst — Software Development',
-    organization: 'InnSpark Solutions Pvt. Ltd.',
+    period: INNSPARK_EMPLOYMENT.shortPeriod,
+    title: INNSPARK_EMPLOYMENT.officialTitle,
+    organization: INNSPARK_EMPLOYMENT.company,
     role: 'Analyst (Software Development)',
-    description: 'Contributing to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving.',
+    description: 'Contributed to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving.',
     type: 'experience',
-    badge: 'Official Employment'
+    badge: 'Previous Employment'
   },
   {
     period: '2024 – 2026',

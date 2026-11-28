@@ -122,10 +122,6 @@ export default function RootLayout({
         name: "Mannam Memorial NSS College",
       },
     ],
-    worksFor: {
-      "@type": "Organization",
-      name: "InnSpark Solutions Pvt. Ltd.",
-    },
   };
 
   return (

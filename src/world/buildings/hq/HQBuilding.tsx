@@ -280,17 +280,22 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
         {/* Central Cylindrical Glass Revolving Door Drum & Portals (LOD) */}
         {!isFarView && (
           <group>
-            <group position={[0, 1.7, 0.1]}>
+            {/* Interior Dark-Graphite Portal Frame integrating Revolving Drum cleanly with Showroom */}
+            <mesh position={[0, 1.7, -0.15]}>
+              <cylinderGeometry args={[1.38, 1.38, 3.45, 24, 1, true, Math.PI * 0.55, Math.PI * 0.9]} />
+              <primitive object={materials.structuralFraming} attach="material" />
+            </mesh>
+            <group position={[0, 1.7, 0.25]}>
               <mesh>
-                <cylinderGeometry args={[1.3, 1.3, 3.4, 24, 1, true]} />
+                <cylinderGeometry args={[1.25, 1.25, 3.4, 24, 1, true]} />
                 <primitive object={materials.lobbyGlass} attach="material" />
               </mesh>
               <mesh position={[0, 1.71, 0]}>
-                <cylinderGeometry args={[1.34, 1.34, 0.06, 24]} />
+                <cylinderGeometry args={[1.3, 1.3, 0.06, 24]} />
                 <primitive object={materials.stainlessSteel} attach="material" />
               </mesh>
               <mesh position={[0, -1.69, 0]}>
-                <cylinderGeometry args={[1.34, 1.34, 0.04, 24]} />
+                <cylinderGeometry args={[1.3, 1.3, 0.04, 24]} />
                 <primitive object={materials.stainlessSteel} attach="material" />
               </mesh>
               {/* Revolving Wings Assembly */}
@@ -302,10 +307,10 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
                 {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle, idx) => (
                   <mesh
                     key={`wing-${idx}`}
-                    position={[Math.sin(angle) * 0.6, 0, Math.cos(angle) * 0.6]}
+                    position={[Math.sin(angle) * 0.56, 0, Math.cos(angle) * 0.56]}
                     rotation={[0, angle, 0]}
                   >
-                    <boxGeometry args={[0.03, 3.2, 1.2]} />
+                    <boxGeometry args={[0.03, 3.2, 1.12]} />
                     <primitive object={materials.lobbyGlass} attach="material" />
                   </mesh>
                 ))}

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { getSharedSkillsMaterials } from './SkillsMaterials';
 import { SkillsLobbyInterior } from './SkillsLobbyInterior';
 import { SKILLS_TOWER_METADATA } from './skillsMetadata';
@@ -43,15 +44,38 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
   onSelectFloor,
 }) => {
   const materials = getSharedSkillsMaterials();
+  const leftSlidingDoorRef = useRef<THREE.Mesh>(null);
+  const rightSlidingDoorRef = useRef<THREE.Mesh>(null);
+  const doorSlideRef = useRef<number>(0);
+
   const selectedLandmark = useWorldStore((s) => s.selectedLandmark);
   const hoveredLandmark = useWorldStore((s) => s.hoveredLandmark);
+  const activeInteriorBuilding = useWorldStore((s) => s.activeInteriorBuilding);
+  const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
   const isSelected = selectedLandmark === 'skills';
   const isHovered = hoveredLandmark === 'skills';
-  const showInterior = useLandmarkInteriorLOD([position[0], position[2]], 'skills');
+  const lodShowInterior = useLandmarkInteriorLOD([position[0], position[2]], 'skills');
+  const showInterior =
+    lodShowInterior ||
+    (activeInteriorBuilding === 'skills' && hqInteriorPhase !== 'outside');
   const isFarView = !showInterior;
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const open = worldStore.getState().skillsDoorsOpen;
+    const targetOffset = open ? 1.05 : 0;
+    doorSlideRef.current += (targetOffset - doorSlideRef.current) * Math.min(1, dt * 6.0);
+    if (leftSlidingDoorRef.current) {
+      leftSlidingDoorRef.current.position.x = -0.52 - doorSlideRef.current;
+    }
+    if (rightSlidingDoorRef.current) {
+      rightSlidingDoorRef.current.position.x = 0.52 + doorSlideRef.current;
+    }
+  });
 
   const handleBuildingClick = (e: any) => {
     e.stopPropagation();
+    if (worldStore.getState().cameraMode === 'avatar') return;
     worldStore.getState().setSelectedLandmark('skills');
     worldStore.getState().setCameraView('orbit', 'skills_three_quarter');
     if (onInteract) onInteract();
@@ -161,14 +185,36 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
       {/* Height: 0.24m to 33.0m (Floors Ground to 8)               */}
       {/* ======================================================== */}
       <group position={[0, 0, 0]}>
-        {/* Main Ribbon Glazing Glass Volume (17.2m x 32.8m x 17.2m) */}
-        <mesh position={[0, 16.64, 0]} castShadow receiveShadow>
-          <boxGeometry args={[17.2, 32.8, 17.2]} />
+        {/* Upper Tower Ribbon Glazing Volume (Floors 1 to 8: Y in [4.24, 33.04], leaving Ground Floor open) */}
+        <mesh position={[0, 18.64, 0]} castShadow receiveShadow>
+          <boxGeometry args={[17.2, 28.8, 17.2]} />
           <primitive object={materials.towerCurtainGlass} attach="material" />
         </mesh>
 
-        {/* 10 Projecting Warm Bronze Horizontal Floor Slab Fascias (Reference Image) */}
-        {floorLevels.map((fl) => (
+        {/* Ground-Floor Perimeter Glass Curtain Walls (with East doorway opening at Z in [-1.2, 1.2]) */}
+        <mesh position={[0, 2.24, -8.56]}>
+          <boxGeometry args={[17.2, 4.0, 0.08]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+        <mesh position={[0, 2.24, 8.56]}>
+          <boxGeometry args={[17.2, 4.0, 0.08]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+        <mesh position={[8.56, 2.24, -4.9]}>
+          <boxGeometry args={[0.08, 4.0, 7.4]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+        <mesh position={[8.56, 2.24, 4.9]}>
+          <boxGeometry args={[0.08, 4.0, 7.4]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+        <mesh position={[8.56, 3.84, 0]}>
+          <boxGeometry args={[0.08, 0.8, 2.4]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+
+        {/* Projecting Warm Bronze Horizontal Floor Slab Fascias (Floors 1 to Roof) */}
+        {floorLevels.slice(1).map((fl) => (
           <group key={`floor-slab-${fl.num}`} position={[0, fl.y, 0]}>
             {/* Projecting Bronze Slab Cornice Reveal */}
             <mesh position={[0, 0.12, 0]}>
@@ -354,8 +400,12 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
           <boxGeometry args={[1.5, 3.2, 0.05]} />
           <primitive object={materials.lobbyGlass} attach="material" />
         </mesh>
-        <mesh position={[0, 1.6, 0.12]}>
-          <boxGeometry args={[2.0, 3.2, 0.05]} />
+        <mesh ref={leftSlidingDoorRef} position={[-0.52, 1.6, 0.12]}>
+          <boxGeometry args={[1.04, 3.2, 0.05]} />
+          <primitive object={materials.lobbyGlass} attach="material" />
+        </mesh>
+        <mesh ref={rightSlidingDoorRef} position={[0.52, 1.6, 0.12]}>
+          <boxGeometry args={[1.04, 3.2, 0.05]} />
           <primitive object={materials.lobbyGlass} attach="material" />
         </mesh>
       </group>

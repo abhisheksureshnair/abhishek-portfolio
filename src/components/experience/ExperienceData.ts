@@ -258,10 +258,10 @@ export const EXPERIENCE_DATA = {
 
   experience: [
     {
-      period: "June 2023 — Present",
+      period: "Jun 2023 – Nov 2026",
       role: "Analyst",
       organization: "InnSpark Solutions Pvt. Ltd. (Software Development)",
-      badge: "PROFESSIONAL EMPLOYMENT",
+      badge: "PREVIOUS EMPLOYMENT",
       description:
         "Contributing to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving across cross-platform applications, real-time WebSocket systems, GPS telematics, and Bluetooth BLE hardware.",
     },

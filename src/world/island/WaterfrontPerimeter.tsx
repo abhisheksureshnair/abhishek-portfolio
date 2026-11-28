@@ -233,6 +233,8 @@ export const WaterfrontPerimeter: React.FC = () => {
       sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
       sGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sNorm, 3));
       sGeo.setIndex(sIdx);
+      sGeo.computeBoundingBox();
+      sGeo.computeBoundingSphere();
     }
 
     const pGeo = new THREE.BufferGeometry();
@@ -240,6 +242,8 @@ export const WaterfrontPerimeter: React.FC = () => {
       pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos, 3));
       pGeo.setAttribute('normal', new THREE.Float32BufferAttribute(pNorm, 3));
       pGeo.setIndex(pIdx);
+      pGeo.computeBoundingBox();
+      pGeo.computeBoundingSphere();
     }
 
     const bGeo = new THREE.BufferGeometry();
@@ -247,6 +251,8 @@ export const WaterfrontPerimeter: React.FC = () => {
       bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
       bGeo.setAttribute('normal', new THREE.Float32BufferAttribute(bNorm, 3));
       bGeo.setIndex(bIdx);
+      bGeo.computeBoundingBox();
+      bGeo.computeBoundingSphere();
     }
 
     const rGeo = new THREE.BufferGeometry();
@@ -254,6 +260,8 @@ export const WaterfrontPerimeter: React.FC = () => {
       rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
       rGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rNorm, 3));
       rGeo.setIndex(rIdx);
+      rGeo.computeBoundingBox();
+      rGeo.computeBoundingSphere();
     }
 
     return {
@@ -357,27 +365,28 @@ export const WaterfrontPerimeter: React.FC = () => {
   const buildingRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
-    if (boulderRef.current) {
-      boulderMatrices.forEach((m, i) => boulderRef.current!.setMatrixAt(i, m));
-      boulderRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (bollardRef.current) {
-      bollardMatrices.forEach((m, i) => bollardRef.current!.setMatrixAt(i, m));
-      bollardRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (pierDeckRef.current) {
-      pierDecks.forEach((m, i) => pierDeckRef.current!.setMatrixAt(i, m));
-      pierDeckRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (pilingRef.current) {
-      pilings.forEach((m, i) => pilingRef.current!.setMatrixAt(i, m));
-      pilingRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (buildingRef.current) {
-      buildings.forEach((m, i) => buildingRef.current!.setMatrixAt(i, m));
-      buildingRef.current.instanceMatrix.needsUpdate = true;
-    }
+    const applyInstances = (
+      mesh: THREE.InstancedMesh | null,
+      matrices: THREE.Matrix4[]
+    ) => {
+      if (!mesh || matrices.length === 0) return;
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingBox();
+      mesh.computeBoundingSphere();
+    };
+
+    applyInstances(boulderRef.current, boulderMatrices);
+    applyInstances(bollardRef.current, bollardMatrices);
+    applyInstances(pierDeckRef.current, pierDecks);
+    applyInstances(pilingRef.current, pilings);
+    applyInstances(buildingRef.current, buildings);
   }, [boulderMatrices, bollardMatrices, pierDecks, pilings, buildings]);
+
+  const boulderGeo = useMemo(() => new THREE.DodecahedronGeometry(1, 1), []);
+  const bollardGeo = useMemo(() => new THREE.CylinderGeometry(0.3, 0.35, 1, 8), []);
+  const pierDeckGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const pilingGeo = useMemo(() => new THREE.CylinderGeometry(0.5, 0.5, 1, 8), []);
 
   return (
     <group name="WaterfrontInfrastructure">
@@ -421,7 +430,7 @@ export const WaterfrontPerimeter: React.FC = () => {
       {boulderMatrices.length > 0 && (
         <instancedMesh
           ref={boulderRef}
-          args={[new THREE.DodecahedronGeometry(1, 1), rockMaterial, boulderMatrices.length]}
+          args={[boulderGeo, rockMaterial, boulderMatrices.length]}
           receiveShadow
         />
       )}
@@ -430,7 +439,7 @@ export const WaterfrontPerimeter: React.FC = () => {
       {bollardMatrices.length > 0 && (
         <instancedMesh
           ref={bollardRef}
-          args={[new THREE.CylinderGeometry(0.3, 0.35, 1, 8), seawallMaterial, bollardMatrices.length]}
+          args={[bollardGeo, seawallMaterial, bollardMatrices.length]}
         />
       )}
 
@@ -438,7 +447,7 @@ export const WaterfrontPerimeter: React.FC = () => {
       {pierDecks.length > 0 && (
         <instancedMesh
           ref={pierDeckRef}
-          args={[new THREE.BoxGeometry(1, 1, 1), pierWoodMaterial, pierDecks.length]}
+          args={[pierDeckGeo, pierWoodMaterial, pierDecks.length]}
           receiveShadow
         />
       )}
@@ -447,7 +456,7 @@ export const WaterfrontPerimeter: React.FC = () => {
       {pilings.length > 0 && (
         <instancedMesh
           ref={pilingRef}
-          args={[new THREE.CylinderGeometry(0.5, 0.5, 1, 8), pilingMaterial, pilings.length]}
+          args={[pilingGeo, pilingMaterial, pilings.length]}
           receiveShadow
         />
       )}
@@ -456,7 +465,7 @@ export const WaterfrontPerimeter: React.FC = () => {
       {buildings.length > 0 && (
         <instancedMesh
           ref={buildingRef}
-          args={[new THREE.BoxGeometry(1, 1, 1), seawallMaterial, buildings.length]}
+          args={[pierDeckGeo, seawallMaterial, buildings.length]}
           receiveShadow
           castShadow
         />

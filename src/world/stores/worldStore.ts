@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
+export type ActiveInteriorBuilding = 'hq' | 'skills' | null;
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type DowntownMode = 'full' | 'reference';
 export type CameraPreset =
@@ -147,7 +148,9 @@ export interface WorldState {
   isAvatarControlsEnabled: boolean;
   hasCompletedInitialIntro: boolean;
   hqInteriorPhase: HQInteriorPhase;
+  activeInteriorBuilding: ActiveInteriorBuilding;
   hqDoorsOpen: boolean;
+  skillsDoorsOpen: boolean;
   hqNearExit: boolean;
   hqHighlightedPanel: string | null;
   hqExpandedPanel: string | null;
@@ -181,7 +184,9 @@ export interface WorldState {
   setIsAvatarControlsEnabled: (enabled: boolean) => void;
   setHasCompletedInitialIntro: (completed: boolean) => void;
   setHqInteriorPhase: (phase: HQInteriorPhase) => void;
+  setActiveInteriorBuilding: (building: ActiveInteriorBuilding) => void;
   setHqDoorsOpen: (open: boolean) => void;
+  setSkillsDoorsOpen: (open: boolean) => void;
   setHqNearExit: (near: boolean) => void;
   setHqHighlightedPanel: (id: string | null) => void;
   setHqExpandedPanel: (id: string | null) => void;
@@ -213,7 +218,9 @@ let state: WorldState = {
   isAvatarControlsEnabled: false,
   hasCompletedInitialIntro: false,
   hqInteriorPhase: 'outside',
+  activeInteriorBuilding: null,
   hqDoorsOpen: false,
+  skillsDoorsOpen: false,
   hqNearExit: false,
   hqHighlightedPanel: null,
   hqExpandedPanel: null,
@@ -282,7 +289,9 @@ let state: WorldState = {
   setIsAvatarControlsEnabled: (isAvatarControlsEnabled) => update({ isAvatarControlsEnabled }),
   setHasCompletedInitialIntro: (hasCompletedInitialIntro) => update({ hasCompletedInitialIntro }),
   setHqInteriorPhase: (hqInteriorPhase) => update({ hqInteriorPhase }),
+  setActiveInteriorBuilding: (activeInteriorBuilding) => update({ activeInteriorBuilding }),
   setHqDoorsOpen: (hqDoorsOpen) => update({ hqDoorsOpen }),
+  setSkillsDoorsOpen: (skillsDoorsOpen) => update({ skillsDoorsOpen }),
   setHqNearExit: (hqNearExit) => update({ hqNearExit }),
   setHqHighlightedPanel: (hqHighlightedPanel) => update({ hqHighlightedPanel }),
   setHqExpandedPanel: (hqExpandedPanel) => update({ hqExpandedPanel }),
