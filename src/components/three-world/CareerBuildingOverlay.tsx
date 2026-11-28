@@ -599,7 +599,7 @@ export const CareerBuildingOverlay: React.FC<CareerBuildingOverlayProps> = ({
             <div className="px-6 py-3 border-t border-white/10 bg-zinc-950 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-zinc-400">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>InnSpark Solutions Pvt. Ltd. // 3.6 Years Verified Experience</span>
+                <span>InnSpark Solutions Pvt. Ltd. // Jun 2023 – Nov 2026</span>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-zinc-500">Press [ESC] to return to 3D City</span>

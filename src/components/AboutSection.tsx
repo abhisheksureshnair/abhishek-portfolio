@@ -84,7 +84,7 @@ export const AboutSection: React.FC = () => {
                 Software Development & Independent Projects
               </h3>
               <p className="text-sm sm:text-base text-zinc-400 font-light leading-relaxed">
-                In my professional role as an <strong>Analyst at InnSpark Solutions Pvt. Ltd. (June 2023 – Present)</strong> in Software Development, I contribute to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving.
+                In my previous role as an <strong>Analyst at InnSpark Solutions Pvt. Ltd. (Jun 2023 – Nov 2026)</strong> in Software Development, I contributed to software development projects involving application development, feature implementation, integrations, debugging, testing and technical problem solving.
               </p>
               <p className="text-sm sm:text-base text-zinc-400 font-light leading-relaxed">
                 Alongside my professional work, I build independent full-stack platforms and AI-powered applications, demonstrating complete web architectures, real-time WebSocket communication, and generative AI integrations.
@@ -140,7 +140,7 @@ export const AboutSection: React.FC = () => {
                     <h4 className="text-lg font-extrabold text-white">Abhishek S Nair</h4>
                     <p className="text-xs font-mono text-cyan-400 font-semibold">ANALYST — SOFTWARE DEVELOPMENT</p>
                     <span className="text-[11px] font-mono text-zinc-300 block mt-0.5">InnSpark Solutions Pvt. Ltd.</span>
-                    <span className="text-[10px] font-mono text-zinc-500 block">June 2023 – Present</span>
+                    <span className="text-[10px] font-mono text-zinc-500 block">Jun 2023 – Nov 2026</span>
                   </div>
                 </div>
 

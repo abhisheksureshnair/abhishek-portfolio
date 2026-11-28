@@ -100,7 +100,7 @@ export const ABOUT_STUDIO_METADATA = {
     {
       id: 'mobile-development',
       stageNumber: 3,
-      period: '2023 – Present',
+      period: 'Jun 2023 – Nov 2026',
       title: 'Cross-Platform Mobile & IoT Integration',
       category: 'Mobile & Hardware',
       summary:
@@ -118,7 +118,7 @@ export const ABOUT_STUDIO_METADATA = {
     {
       id: 'fullstack-development',
       stageNumber: 4,
-      period: '2023 – Present',
+      period: 'Jun 2023 – Nov 2026',
       title: 'Full Stack & Real-Time Backends',
       category: 'Full Stack',
       summary:

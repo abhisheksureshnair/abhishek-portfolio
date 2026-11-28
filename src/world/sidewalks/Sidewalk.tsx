@@ -9,10 +9,11 @@ interface SidewalkProps {
 
 /**
  * High-Performance Instanced Sidewalk Plinth & Tactile Paving System
- * Uses 100% batched InstancedMesh:
- * - 9 Central Block Sidewalk Slabs (1 draw call)
- * - 36 Tactile Warning Pads (1 draw call)
- * Eliminates duplicate non-instanced Curb meshes (already instanced in UnifiedCityRoads).
+ * Renders the 9 Central Protected District sidewalk slabs inset cleanly
+ * inside the perimeter granite curbs (0.16m) rendered by UnifiedCityRoads.
+ * - Top surface flush at Y = 0.20m, bottom resting on terrain at Y = 0.00m
+ * - Zero coplanar overlap with curbs or roads
+ * - Accurate InstancedMesh bounding volumes for reliable frustum culling
  */
 export const Sidewalk: React.FC<SidewalkProps> = ({ onSidewalkClick }) => {
   const sidewalkMaterial = useMemo(() => getSharedSidewalkMaterial(), []);
@@ -20,7 +21,7 @@ export const Sidewalk: React.FC<SidewalkProps> = ({ onSidewalkClick }) => {
 
   const tactileMaterial = useMemo(() => {
     return new THREE.MeshStandardMaterial({
-      color: '#eab308', // Accessible safety yellow
+      color: '#eab308',
       roughness: 0.65,
       metalness: 0.1,
       polygonOffset: true,
@@ -33,16 +34,17 @@ export const Sidewalk: React.FC<SidewalkProps> = ({ onSidewalkClick }) => {
     const dummy = new THREE.Object3D();
     const slabs: THREE.Matrix4[] = [];
     const pads: THREE.Matrix4[] = [];
+    const curbThick = 0.16;
 
     network.blocks.forEach((block) => {
       const b = block.sidewalkBoundary;
       const bw = b.maxX - b.minX;
       const bd = b.maxZ - b.minZ;
 
-      // 1. Raised concrete sidewalk plinth for the entire block
-      dummy.position.set(block.center[0], 0.11, block.center[1]);
+      // 1. Raised concrete sidewalk slab inset inside perimeter granite curbs (Y = 0.00m to 0.20m)
+      dummy.position.set(block.center[0], 0.10, block.center[1]);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(bw, 0.18, bd);
+      dummy.scale.set(bw - curbThick * 2, 0.20, bd - curbThick * 2);
       dummy.updateMatrix();
       slabs.push(dummy.matrix.clone());
 
@@ -55,7 +57,7 @@ export const Sidewalk: React.FC<SidewalkProps> = ({ onSidewalkClick }) => {
       ];
 
       cornerOffsets.forEach(([tcx, tcz]) => {
-        dummy.position.set(tcx, 0.202, tcz);
+        dummy.position.set(tcx, 0.204, tcz);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(1.2, 1.2, 1);
         dummy.updateMatrix();
@@ -73,10 +75,14 @@ export const Sidewalk: React.FC<SidewalkProps> = ({ onSidewalkClick }) => {
     if (slabRef.current) {
       slabMatrices.forEach((m, i) => slabRef.current!.setMatrixAt(i, m));
       slabRef.current.instanceMatrix.needsUpdate = true;
+      slabRef.current.computeBoundingBox();
+      slabRef.current.computeBoundingSphere();
     }
     if (padRef.current) {
       padMatrices.forEach((m, i) => padRef.current!.setMatrixAt(i, m));
       padRef.current.instanceMatrix.needsUpdate = true;
+      padRef.current.computeBoundingBox();
+      padRef.current.computeBoundingSphere();
     }
   }, [slabMatrices, padMatrices]);
 

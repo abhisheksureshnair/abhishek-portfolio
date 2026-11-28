@@ -38,6 +38,8 @@ export const IslandTerrain: React.FC<IslandTerrainProps> = ({ onGroundClick }) =
     }
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
     return geo;
   }, []);
 

@@ -80,6 +80,9 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
       if (!ref.current || list.length === 0) return;
       list.forEach((m, i) => ref.current!.setMatrixAt(i, m));
       ref.current.instanceMatrix.needsUpdate = true;
+      if (ref.current.computeBoundingBox) {
+        ref.current.computeBoundingBox();
+      }
       if (ref.current.computeBoundingSphere) {
         ref.current.computeBoundingSphere();
       }

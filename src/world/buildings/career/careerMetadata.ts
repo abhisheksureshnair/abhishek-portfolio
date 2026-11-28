@@ -75,8 +75,8 @@ export const CAREER_CENTER_METADATA = {
       role: 'Software Developer',
       company: 'InnSpark Solutions Pvt. Ltd.',
       location: 'Kochi, Kerala, India',
-      period: 'June 2023 – Present',
-      duration: '3.6 Years Total Experience',
+      period: 'Jun 2023 – Nov 2026',
+      duration: 'June 2023 – November 10, 2026',
       type: 'Full-Time',
       summary:
         'Software Developer contributing to production application engineering, mobile cross-platform systems, IoT hardware diagnostic utilities, and real-time backend integrations.',

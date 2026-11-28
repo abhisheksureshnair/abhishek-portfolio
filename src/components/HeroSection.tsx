@@ -51,7 +51,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenResume, onReplay
               <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/80 border border-white/10 backdrop-blur-xl shadow-inner">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="text-[11px] font-mono font-medium tracking-wider text-zinc-300 uppercase">
-                  Available for Roles • Analyst at InnSpark
+                  Available for Roles • Software Developer (Ex-Analyst at InnSpark)
                 </span>
               </div>
 

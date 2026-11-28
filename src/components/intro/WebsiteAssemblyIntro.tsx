@@ -276,7 +276,7 @@ export const WebsiteAssemblyIntro: React.FC<WebsiteAssemblyIntroProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <div className="text-[10px] font-bold text-white">Analyst @ InnSpark</div>
+                <div className="text-[10px] font-bold text-white">Ex-Analyst @ InnSpark</div>
                 <div className="text-[8px] font-mono text-emerald-400">● Available for Roles</div>
                 <div className="text-[8px] font-mono text-zinc-400">Full-Stack & Mobile</div>
               </div>

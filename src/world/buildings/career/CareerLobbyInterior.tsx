@@ -13,7 +13,7 @@ interface CareerLobbyInteriorProps {
  * 1. Warm Acoustic Timber Slat Ceiling Grid (Inspired by Reference Photo Atrium)
  * 2. Signature Illuminated Vertical Career Timeline Display:
  *    - 7.2m glass and dark bronze architectural pylon with vertical light spine
- *    - Illuminated milestone rings marking career progression (2020 -> Present)
+ *    - Illuminated milestone rings marking career progression (2020 -> Nov 2026)
  * 3. Polished terrazzo atrium floor with recessed floor luminaires
  * 4. Indoor architectural landscaping box with greenery
  * 5. Minimalist executive reception console
@@ -29,7 +29,7 @@ export const CareerLobbyInterior: React.FC<CareerLobbyInteriorProps> = ({ onInte
       { y: 3.6, label: '2023-24: VTS & Telemedicine IoT', color: '#06b6d4' },
       { y: 4.8, label: '2024: SafeNet & AI Applications', color: '#10b981' },
       { y: 6.0, label: '2026: MCA (72%) & Full-Stack', color: '#a855f7' },
-      { y: 6.9, label: 'Present: 3.6 Yrs Software Dev', color: '#38bdf8' },
+      { y: 6.9, label: 'Nov 2026: 3+ Yrs Software Dev', color: '#38bdf8' },
     ],
     []
   );

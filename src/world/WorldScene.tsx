@@ -22,6 +22,10 @@ import { getCityRoadNetwork, CityBlockData } from './WorldConfig';
 import { AvatarInteractionPrompt } from './avatar/AvatarInteractionPrompt';
 import { AvatarMobileControls } from './avatar/AvatarMobileControls';
 import { PointerLockOverlay } from './avatar/PointerLockOverlay';
+import { HQ_SPATIAL_PANEL_SLOTS } from './buildings/hq/HQSpatialMounts';
+import { HQExhibitDetailOverlay } from './buildings/hq/HQExhibitDetailOverlay';
+import { SKILLS_EXHIBITION_ZONES } from './buildings/skills/SkillsExhibitionZones';
+import { SkillsDetailOverlay } from './buildings/skills/SkillsDetailOverlay';
 
 // Preserve existing portfolio interactive overlays for the 6 districts
 import { HeroBuildingOverlay } from '@/components/three-world/HeroBuildingOverlay';
@@ -65,6 +69,7 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
   const hoveredLandmark = useWorldStore((s) => s.hoveredLandmark);
   const setSelectedLandmark = useWorldStore((s) => s.setSelectedLandmark);
   const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
+  const activeInteriorBuilding = useWorldStore((s) => s.activeInteriorBuilding);
   const hqNearExit = useWorldStore((s) => s.hqNearExit);
   const hqHighlightedPanel = useWorldStore((s) => s.hqHighlightedPanel);
   const qualityProfile = useWorldStore((s) => s.qualityProfile);
@@ -366,6 +371,38 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       ) {
         e.preventDefault();
         worldStore.getState().toggleCollisionDebug();
+        return;
+      }
+      if (
+        worldStore.getState().hqInteriorPhase === 'inside' &&
+        ['1', '2', '3', '4'].includes(e.key) &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement)
+      ) {
+        const idx = parseInt(e.key, 10) - 1;
+        if (worldStore.getState().activeInteriorBuilding === 'skills') {
+          const z = SKILLS_EXHIBITION_ZONES[idx];
+          if (z) {
+            window.dispatchEvent(
+              new CustomEvent('hq-focus-exhibit', {
+                detail: { x: z.focusTarget[0], y: z.focusTarget[1], z: z.focusTarget[2] },
+              })
+            );
+          }
+        } else {
+          const slot = HQ_SPATIAL_PANEL_SLOTS[idx];
+          if (slot) {
+            window.dispatchEvent(
+              new CustomEvent('hq-focus-exhibit', {
+                detail: {
+                  x: slot.focusTarget[0],
+                  y: slot.focusTarget[1],
+                  z: slot.focusTarget[2],
+                },
+              })
+            );
+          }
+        }
         return;
       }
       if (e.key === 'Escape' || e.code === 'Escape') {
@@ -1123,28 +1160,99 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
         onClose={() => setSelectedOverlay(null)}
       />
 
-      {/* 6. Phase 3.1 HQ Interior HUD & Avatar Interaction Prompt */}
+      {/* 6. Phase 3.5/3.7 Interior Zone Navigation Dock & Exhibit Detail Overlays */}
       {hqInteriorPhase === 'inside' && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none">
-          <div className="flex items-center gap-3 px-4 py-2 rounded-full bg-zinc-950/90 backdrop-blur-xl border border-cyan-400/40 text-xs font-mono text-zinc-200 shadow-2xl shadow-cyan-950/50">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+        <>
+          <HQExhibitDetailOverlay />
+          <SkillsDetailOverlay />
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 pointer-events-auto select-none">
+            <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-slate-950/90 backdrop-blur-xl border border-cyan-400/35 shadow-2xl shadow-cyan-950/60">
+              {activeInteriorBuilding === 'skills'
+                ? SKILLS_EXHIBITION_ZONES.map((z, idx) => {
+                    const isActive = hqHighlightedPanel === z.id;
+                    return (
+                      <button
+                        key={z.id}
+                        onClick={() => {
+                          window.dispatchEvent(
+                            new CustomEvent('hq-focus-exhibit', {
+                              detail: {
+                                x: z.focusTarget[0],
+                                y: z.focusTarget[1],
+                                z: z.focusTarget[2],
+                              },
+                            })
+                          );
+                        }}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 shadow-md shadow-emerald-500/20'
+                            : 'text-zinc-300 hover:text-white hover:bg-white/10 border border-transparent'
+                        }`}
+                        title={`Focus ${z.label} (Shortcut: ${idx + 1})`}
+                      >
+                        {z.label}
+                      </button>
+                    );
+                  })
+                : HQ_SPATIAL_PANEL_SLOTS.map((slot, idx) => {
+                    const isActive =
+                      hqHighlightedPanel === slot.id ||
+                      (slot.id === 'projects' && hqHighlightedPanel?.startsWith('project:'));
+                    return (
+                      <button
+                        key={slot.id}
+                        onClick={() => {
+                          window.dispatchEvent(
+                            new CustomEvent('hq-focus-exhibit', {
+                              detail: {
+                                x: slot.focusTarget[0],
+                                y: slot.focusTarget[1],
+                                z: slot.focusTarget[2],
+                              },
+                            })
+                          );
+                        }}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md shadow-cyan-500/20'
+                            : 'text-zinc-300 hover:text-white hover:bg-white/10 border border-transparent'
+                        }`}
+                        title={`Focus ${slot.label} (Shortcut: ${idx + 1})`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+            </div>
+          </div>
+
+          <div className="fixed bottom-5 right-5 z-40 pointer-events-none select-none hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 text-[11px] font-mono text-zinc-300 shadow-xl">
             {hqNearExit ? (
               <span className="font-bold text-emerald-300">
-                Press E to Exit Headquarters
+                {activeInteriorBuilding === 'skills'
+                  ? 'Press E to Exit Skills Tower'
+                  : 'Press E to Exit Headquarters'}
               </span>
             ) : hqHighlightedPanel ? (
               <span className="font-bold text-cyan-300">
-                Press [E] or Click to Expand Panel
+                Press [E] to Inspect
               </span>
             ) : (
-              <span className="font-bold text-cyan-300">DEVELOPER HQ INTERIOR</span>
+              <>
+                <kbd className="px-1.5 py-0.5 rounded bg-zinc-800 text-cyan-300 border border-zinc-700 font-bold">
+                  E
+                </kbd>
+                <span>Inspect</span>
+                <span className="text-zinc-600">•</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold">
+                  ESC
+                </kbd>
+                <span>Unlock Cursor</span>
+              </>
             )}
-            <span className="hidden sm:inline text-zinc-500">•</span>
-            <span className="hidden sm:inline text-zinc-300">
-              WASD Move • Mouse Look • ESC Free Cursor
-            </span>
           </div>
-        </div>
+        </>
       )}
       <PointerLockOverlay />
       <AvatarInteractionPrompt

@@ -23,6 +23,8 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
   }
 
   const isHQ = prompt.id === 'hq';
+  const isSkills = prompt.id === 'skills';
+  const isWalkInBuilding = isHQ || isSkills;
 
   return (
     <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 pointer-events-auto select-none animate-in fade-in zoom-in-95 duration-200">
@@ -38,7 +40,11 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
             {prompt.name}
           </span>
           <span className="text-[11px] text-zinc-400 font-sans line-clamp-1">
-            {isHQ ? 'Press E to Enter Headquarters' : prompt.subtitle}
+            {isHQ
+              ? 'Press E to Enter Headquarters'
+              : isSkills
+              ? 'Press E to Enter Skills Tower'
+              : prompt.subtitle}
           </span>
         </div>
 
@@ -47,6 +53,10 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
           onClick={() => {
             if (isHQ) {
               window.dispatchEvent(new CustomEvent('hq-enter-trigger'));
+              return;
+            }
+            if (isSkills) {
+              window.dispatchEvent(new CustomEvent('skills-enter-trigger'));
               return;
             }
             worldStore.getState().setIsInteracting(true);
@@ -60,7 +70,11 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
             E
           </kbd>
           <span className="truncate max-w-[160px] sm:max-w-[220px]">
-            {isHQ ? 'Enter Headquarters' : `ENTER — ${prompt.name}`}
+            {isHQ
+              ? 'Enter Headquarters'
+              : isSkills
+              ? 'Enter Skills Tower'
+              : `ENTER — ${prompt.name}`}
           </span>
           <ArrowRight className="w-3.5 h-3.5 shrink-0" />
         </button>

@@ -45,6 +45,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
   const isPlayingIntroRef = useRef<boolean>(false);
   const introElapsedRef = useRef<number>(0);
   const interiorBlendRef = useRef<number>(0); // 0 = 3rd-person follow, 1 = 1st-person eye-level
+  const focusTargetRef = useRef<{ yaw: number; pitch: number } | null>(null);
 
   const computeClearDistance = useMemo(() => {
     return (
@@ -158,8 +159,28 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       isFirstMountRef.current = true;
     };
 
+    const handleFocusExhibit = (e: Event) => {
+      const detail = (e as CustomEvent<{ x: number; y: number; z: number }>).detail;
+      if (!detail || !avatarPosRef.current) return;
+      const eyeX = avatarPosRef.current.x;
+      const eyeY = avatarPosRef.current.y + 1.62;
+      const eyeZ = avatarPosRef.current.z;
+      const dx = detail.x - eyeX;
+      const dy = detail.y - eyeY;
+      const dz = detail.z - eyeZ;
+      const horiz = Math.max(0.01, Math.hypot(dx, dz));
+      // Camera forward is (-sin(yaw), sin(pitch), -cos(yaw))
+      const targetYaw = Math.atan2(-dx, -dz);
+      const targetPitch = Math.max(-0.5, Math.min(0.5, Math.atan2(dy, horiz)));
+      focusTargetRef.current = { yaw: targetYaw, pitch: targetPitch };
+    };
+
     window.addEventListener('reset-avatar-camera', handleResetAvatar);
-    return () => window.removeEventListener('reset-avatar-camera', handleResetAvatar);
+    window.addEventListener('hq-focus-exhibit', handleFocusExhibit);
+    return () => {
+      window.removeEventListener('reset-avatar-camera', handleResetAvatar);
+      window.removeEventListener('hq-focus-exhibit', handleFocusExhibit);
+    };
   }, [cameraMode, avatarQuatRef, avatarPosRef, camera, computeClearDistance]);
 
   // 3. Pointer Lock and Mouse Control Lifecycle
@@ -193,6 +214,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       if (interacting || !isAvatarControlsEnabled) return;
 
       const isFirstPerson = worldStore.getState().hqInteriorPhase === 'inside';
+      focusTargetRef.current = null; // User mouse input overrides auto-focus immediately
       if (isPointerLockedRef.current) {
         avatarGameplayState.handleMouseMove(e.movementX, e.movementY, 0.0022, isFirstPerson);
       } else if (isDraggingRef.current) {
@@ -275,16 +297,33 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
     _camLookTarget.set(avatarPos.x, avatarPos.y + TARGET_HEIGHT, avatarPos.z);
 
     const hqPhase = worldStore.getState().hqInteriorPhase;
+    const activeBuilding = worldStore.getState().activeInteriorBuilding;
+    const isSkills = activeBuilding === 'skills';
 
-    // HQ Interior First-Person Immersive Camera & Smooth Enter/Exit Blending
+    // Interior First-Person Immersive Camera & Smooth Enter/Exit Blending (HQ & Skills Tower)
     if (hqPhase !== 'outside') {
-      // Eye-level position clamped safely inside HQ interior walls
-      const eyeX = Math.max(-7.55, Math.min(7.55, avatarPos.x));
+      const eyeX = isSkills
+        ? Math.max(-47.9, Math.min(-32.1, avatarPos.x))
+        : Math.max(-7.55, Math.min(7.55, avatarPos.x));
       const eyeY = avatarPos.y + 1.62;
-      const eyeZ = Math.max(-0.85, Math.min(8.15, avatarPos.z));
+      const eyeZ = isSkills
+        ? Math.max(-7.9, Math.min(7.9, avatarPos.z))
+        : Math.max(-0.85, Math.min(8.15, avatarPos.z));
 
       if (hqPhase === 'inside') {
         interiorBlendRef.current = 1.0;
+        if (focusTargetRef.current) {
+          let diffYaw = (focusTargetRef.current.yaw - avatarGameplayState.cameraYaw) % (Math.PI * 2);
+          if (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+          if (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+          const diffPitch = focusTargetRef.current.pitch - avatarGameplayState.cameraPitch;
+          const fStep = Math.min(1.0, dt * 6.5);
+          avatarGameplayState.cameraYaw += diffYaw * fStep;
+          avatarGameplayState.cameraPitch += diffPitch * fStep;
+          if (Math.abs(diffYaw) < 0.01 && Math.abs(diffPitch) < 0.01) {
+            focusTargetRef.current = null;
+          }
+        }
         const yaw = avatarGameplayState.cameraYaw;
         const pitch = Math.max(-0.95, Math.min(0.95, avatarGameplayState.cameraPitch));
         const fpFactor = 1.0 - Math.exp(-18.0 * dt);
@@ -304,11 +343,13 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
 
       // 'entering' or 'exiting': smoothly blend between 3rd-person follow and 1st-person eye-level
       if (hqPhase === 'entering') {
-        const targetBlend = avatarPos.z < 6.2 ? 1.0 : 0.0;
+        const passedDoor = isSkills ? avatarPos.x < -33.5 : avatarPos.z < 6.2;
+        const targetBlend = passedDoor ? 1.0 : 0.0;
         interiorBlendRef.current += (targetBlend - interiorBlendRef.current) * Math.min(1.0, dt * 3.2);
-        // Gently align yaw toward North (0 mod 2PI) as avatar approaches platform
-        if (avatarPos.z < 6.2) {
-          let diff = (0 - avatarGameplayState.cameraYaw) % (Math.PI * 2);
+        // Gently align yaw toward interior focal direction (West = PI/2 for Skills, North = 0 for HQ)
+        if (passedDoor) {
+          const desiredYaw = isSkills ? Math.PI / 2 : 0;
+          let diff = (desiredYaw - avatarGameplayState.cameraYaw) % (Math.PI * 2);
           if (diff > Math.PI) diff -= Math.PI * 2;
           if (diff < -Math.PI) diff += Math.PI * 2;
           avatarGameplayState.cameraYaw += diff * Math.min(1.0, dt * 3.5);

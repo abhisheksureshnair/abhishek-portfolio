@@ -40,8 +40,8 @@ interface TimelineNode {
 
 /**
  * Verified Career Timeline Data strictly extracted from existing portfolio data:
- * - 3.6 years of software development experience
- * - Official Analyst role at InnSpark Solutions Pvt. Ltd. (June 2023 – Present)
+ * - 3+ years of software development experience
+ * - Official Analyst role at InnSpark Solutions Pvt. Ltd. (June 2023 – November 10, 2026)
  * - Real commercial productions (VTS, Telemedicine, SafeNet, BLE Debugger)
  * - Independent builds (FlowSync, Echo Desktop AI)
  * - Education (MCA, BSc)
@@ -49,8 +49,8 @@ interface TimelineNode {
  */
 const VERIFIED_TIMELINE: TimelineNode[] = [
   {
-    period: 'June 2023 – Present',
-    role: 'Analyst (Software Development)',
+    period: 'Jun 2023 – Nov 2026',
+    role: 'Analyst — Software Development',
     organization: 'InnSpark Solutions Pvt. Ltd.',
     type: 'Commercial Employment',
     summary:
@@ -318,14 +318,14 @@ export const ExperienceBuildingOverlay: React.FC<ExperienceBuildingOverlayProps>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs text-sky-400 font-bold uppercase tracking-wider">
-                          Official Employment
+                          Previous Employment
                         </div>
                         <h3 className="text-base sm:text-lg font-bold text-white">
                           InnSpark Solutions Pvt. Ltd.
                         </h3>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs font-bold text-white">June 2023 – Present</div>
+                        <div className="text-xs font-bold text-white">Jun 2023 – Nov 2026</div>
                         <div className="text-[11px] text-slate-400 flex items-center gap-1 justify-end">
                           <MapPin className="w-3 h-3 text-sky-400" />
                           <span>Kerala, India</span>

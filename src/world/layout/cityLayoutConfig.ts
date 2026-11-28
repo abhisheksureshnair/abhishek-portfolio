@@ -123,7 +123,7 @@ export const CITY_LAYOUT_CONFIG: CityLayoutDimensions = {
   elevations: {
     terrain: 0.00,
     road: 0.02,
-    markings: 0.025,
+    markings: 0.032,
     sidewalk: 0.20,
     curbTop: 0.20,
     buildingPlinth: 0.20,

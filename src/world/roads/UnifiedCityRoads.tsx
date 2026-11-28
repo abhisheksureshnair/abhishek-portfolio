@@ -8,31 +8,35 @@ import {
   getCityCrosswalks,
 } from '../layout/cityLayoutConfig';
 import { getSharedAsphaltMaterial } from './AsphaltMaterials';
-import { getSharedSidewalkMaterial } from '../sidewalks/SidewalkMaterials';
+import { getSharedSidewalkMaterial, getSharedCurbMaterial } from '../sidewalks/SidewalkMaterials';
 
 const whiteMarkingMaterial = new THREE.MeshStandardMaterial({
   color: '#f8fafc',
-  roughness: 0.55,
+  roughness: 0.58,
   metalness: 0.02,
   polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
 });
 
 const yellowMarkingMaterial = new THREE.MeshStandardMaterial({
   color: '#eab308',
-  roughness: 0.55,
+  roughness: 0.58,
   metalness: 0.02,
   polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
 });
 
-const curbGraniteMaterial = new THREE.MeshStandardMaterial({
-  color: '#94a3b8',
-  roughness: 0.70,
-  metalness: 0.05,
-});
+function createTiledPlaneGeometry(repeatX: number, repeatY: number): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
 
 interface UnifiedCityRoadsProps {
   onRoadClick?: (point: THREE.Vector3) => void;
@@ -41,14 +45,15 @@ interface UnifiedCityRoadsProps {
 /**
  * High-Performance Instanced Unified Road, Sidewalk, and Crosswalk System
  * Driven 100% from CITY_LAYOUT_CONFIG mathematical ground truth.
- * - Zero overlapping road geometry
- * - Zero floating markings
- * - Perfectly aligned continental crosswalks with stop bars
- * - Seamless sidewalk plinths with beveled granite curbs
+ * - Zero overlapping road geometry or coplanar sidewalk/curb faces
+ * - World-space matched asphalt UV tiling (no stretched textures)
+ * - Accurate InstancedMesh bounding volumes for reliable frustum culling
+ * - Granite curbs across all 49 Zone A blocks (including central 9 district blocks)
  */
 export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick }) => {
   const asphaltMaterial = useMemo(() => getSharedAsphaltMaterial(), []);
   const sidewalkMaterial = useMemo(() => getSharedSidewalkMaterial(), []);
+  const curbMaterial = useMemo(() => getSharedCurbMaterial(), []);
 
   const blocks = useMemo(() => getCityBlocks(), []);
   const intersections = useMemo(() => getCityIntersections(), []);
@@ -57,11 +62,11 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
 
   const { elevations } = CITY_LAYOUT_CONFIG;
 
-  // Compute instanced matrices for all road and sidewalk elements
   const batches = useMemo(() => {
     const dummy = new THREE.Object3D();
 
-    const roadSurfaces: THREE.Matrix4[] = [];
+    const nsRoadSurfaces: THREE.Matrix4[] = [];
+    const ewRoadSurfaces: THREE.Matrix4[] = [];
     const intersectionSurfaces: THREE.Matrix4[] = [];
     const sidewalkPlinths: THREE.Matrix4[] = [];
     const graniteCurbs: THREE.Matrix4[] = [];
@@ -76,14 +81,17 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.scale.set(seg.width, seg.length, 1);
       dummy.updateMatrix();
-      roadSurfaces.push(dummy.matrix.clone());
+      if (seg.orientation === 'north-south') {
+        nsRoadSurfaces.push(dummy.matrix.clone());
+      } else {
+        ewRoadSurfaces.push(dummy.matrix.clone());
+      }
 
-      // Centerline & Edge Lines
-      const margin = 5.0; // Stop markings 5m before intersection to leave clear room for crosswalk & stop bar
+      // Centerline & Edge Lines (stopped 5m before intersection for crosswalk + stop bar)
+      const margin = 5.0;
       const markLength = Math.max(1, seg.length - margin * 2);
 
       if (seg.orientation === 'north-south') {
-        // Double yellow centerline (two 0.12m lines with 0.12m gap)
         const offset = 0.10;
         dummy.position.set(seg.center[0] - offset, elevations.markings, seg.center[1]);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -95,7 +103,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
         dummy.updateMatrix();
         yellowDoubleCenterlines.push(dummy.matrix.clone());
 
-        // Solid white edge lines (0.15m wide at distance 4.65m from centerline, strictly stopped before crosswalks)
         const edgeX = seg.width / 2 - 0.35;
         dummy.position.set(seg.center[0] - edgeX, elevations.markings, seg.center[1]);
         dummy.scale.set(0.15, markLength, 1);
@@ -106,7 +113,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
         dummy.updateMatrix();
         whiteEdgeLines.push(dummy.matrix.clone());
       } else {
-        // East-West Road Segment
         const offset = 0.10;
         dummy.position.set(seg.center[0], elevations.markings, seg.center[1] - offset);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -118,7 +124,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
         dummy.updateMatrix();
         yellowDoubleCenterlines.push(dummy.matrix.clone());
 
-        // White edge lines (strictly stopped before crosswalks)
         const edgeZ = seg.width / 2 - 0.35;
         dummy.position.set(seg.center[0], elevations.markings, seg.center[1] - edgeZ);
         dummy.scale.set(markLength, 0.15, 1);
@@ -140,26 +145,25 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       intersectionSurfaces.push(dummy.matrix.clone());
     });
 
-    // 3. Sidewalk Plinths (Raised 0.18m box plinth at Y = 0.10m, top surface Y = 0.20m)
-    // Only for non-protected background blocks (central district has its own detailed Sidewalk component)
+    // 3. Sidewalk Plinths (outer Zone A blocks) & Granite Curbs (ALL 49 Zone A blocks)
     blocks.forEach((b) => {
-      if (b.isProtectedDistrict) return;
-
       const w = b.outerBounds.maxX - b.outerBounds.minX; // 30.0m
       const d = b.outerBounds.maxZ - b.outerBounds.minZ; // 30.0m
-
-      dummy.position.set(b.center[0], elevations.curbTop / 2, b.center[1]);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(w, elevations.curbTop, d);
-      dummy.updateMatrix();
-      sidewalkPlinths.push(dummy.matrix.clone());
-
-      // Perimeter Granite Curbs for outer block (0.16m thickness, 0.20m height)
       const curbThick = 0.16;
+
+      if (!b.isProtectedDistrict) {
+        dummy.position.set(b.center[0], elevations.curbTop / 2, b.center[1]);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(w - curbThick * 2, elevations.curbTop, d - curbThick * 2);
+        dummy.updateMatrix();
+        sidewalkPlinths.push(dummy.matrix.clone());
+      }
+
+      // Perimeter Granite Curbs for all blocks (0.16m thickness, 0.20m height)
       const curbH = elevations.curbTop;
       const curbY = curbH / 2;
 
-      // North & South curbs
+      dummy.rotation.set(0, 0, 0);
       dummy.position.set(b.center[0], curbY, b.outerBounds.minZ + curbThick / 2);
       dummy.scale.set(w, curbH, curbThick);
       dummy.updateMatrix();
@@ -169,7 +173,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       dummy.updateMatrix();
       graniteCurbs.push(dummy.matrix.clone());
 
-      // West & East curbs
       dummy.position.set(b.outerBounds.minX + curbThick / 2, curbY, b.center[1]);
       dummy.scale.set(curbThick, curbH, d - curbThick * 2);
       dummy.updateMatrix();
@@ -182,7 +185,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
 
     // 4. Crosswalks (Continental Zebra Stripes & Stop Bars)
     crosswalks.forEach((cw) => {
-      // Zebra stripes
       cw.stripes.forEach((st) => {
         dummy.position.set(st.center[0], elevations.markings, st.center[1]);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -191,7 +193,6 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
         whiteCrosswalkStripes.push(dummy.matrix.clone());
       });
 
-      // Stop Bar (Solid transverse white bar 0.45m wide)
       dummy.position.set(cw.stopBar.center[0], elevations.markings, cw.stopBar.center[1]);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.scale.set(cw.stopBar.size[0], cw.stopBar.size[1], 1);
@@ -200,7 +201,8 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
     });
 
     return {
-      roadSurfaces,
+      nsRoadSurfaces,
+      ewRoadSurfaces,
       intersectionSurfaces,
       sidewalkPlinths,
       graniteCurbs,
@@ -211,8 +213,8 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
     };
   }, [blocks, intersections, roadSegments, crosswalks, elevations]);
 
-  // Set matrices on InstancedMesh refs
-  const roadRef = useRef<THREE.InstancedMesh>(null);
+  const nsRoadRef = useRef<THREE.InstancedMesh>(null);
+  const ewRoadRef = useRef<THREE.InstancedMesh>(null);
   const interRef = useRef<THREE.InstancedMesh>(null);
   const sidewalkRef = useRef<THREE.InstancedMesh>(null);
   const curbRef = useRef<THREE.InstancedMesh>(null);
@@ -226,10 +228,13 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       if (!ref.current || matrices.length === 0) return;
       matrices.forEach((m, idx) => ref.current!.setMatrixAt(idx, m));
       ref.current.instanceMatrix.needsUpdate = true;
-      ref.current.frustumCulled = false;
+      ref.current.computeBoundingBox();
+      ref.current.computeBoundingSphere();
+      ref.current.frustumCulled = true;
     };
 
-    apply(roadRef, batches.roadSurfaces);
+    apply(nsRoadRef, batches.nsRoadSurfaces);
+    apply(ewRoadRef, batches.ewRoadSurfaces);
     apply(interRef, batches.intersectionSurfaces);
     apply(sidewalkRef, batches.sidewalkPlinths);
     apply(curbRef, batches.graniteCurbs);
@@ -239,16 +244,35 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
     apply(stopBarRef, batches.whiteStopBars);
   }, [batches]);
 
-  const planeGeo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
+  // World-space matched UV tiling (5m per asphalt tile everywhere)
+  const nsRoadPlaneGeo = useMemo(() => createTiledPlaneGeometry(2, 6), []);
+  const ewRoadPlaneGeo = useMemo(() => createTiledPlaneGeometry(6, 2), []);
+  const interPlaneGeo = useMemo(() => createTiledPlaneGeometry(2, 2), []);
+  const markingPlaneGeo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   const boxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
 
   return (
     <group name="UnifiedCityRoads">
-      {/* 1. Road Segments */}
-      {batches.roadSurfaces.length > 0 && (
+      {/* 1a. North-South Road Segments */}
+      {batches.nsRoadSurfaces.length > 0 && (
         <instancedMesh
-          ref={roadRef}
-          args={[planeGeo, asphaltMaterial, batches.roadSurfaces.length]}
+          ref={nsRoadRef}
+          args={[nsRoadPlaneGeo, asphaltMaterial, batches.nsRoadSurfaces.length]}
+          receiveShadow
+          onClick={(e) => {
+            if (onRoadClick && e.point) {
+              e.stopPropagation();
+              onRoadClick(e.point);
+            }
+          }}
+        />
+      )}
+
+      {/* 1b. East-West Road Segments */}
+      {batches.ewRoadSurfaces.length > 0 && (
+        <instancedMesh
+          ref={ewRoadRef}
+          args={[ewRoadPlaneGeo, asphaltMaterial, batches.ewRoadSurfaces.length]}
           receiveShadow
           onClick={(e) => {
             if (onRoadClick && e.point) {
@@ -263,7 +287,7 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       {batches.intersectionSurfaces.length > 0 && (
         <instancedMesh
           ref={interRef}
-          args={[planeGeo, asphaltMaterial, batches.intersectionSurfaces.length]}
+          args={[interPlaneGeo, asphaltMaterial, batches.intersectionSurfaces.length]}
           receiveShadow
           onClick={(e) => {
             if (onRoadClick && e.point) {
@@ -283,11 +307,11 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
         />
       )}
 
-      {/* 3b. Outer Block Granite Curbs */}
+      {/* 3b. Perimeter Granite Curbs (All Zone A Blocks) */}
       {batches.graniteCurbs.length > 0 && (
         <instancedMesh
           ref={curbRef}
-          args={[boxGeo, curbGraniteMaterial, batches.graniteCurbs.length]}
+          args={[boxGeo, curbMaterial, batches.graniteCurbs.length]}
           receiveShadow
         />
       )}
@@ -296,7 +320,7 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       {batches.yellowDoubleCenterlines.length > 0 && (
         <instancedMesh
           ref={yellowRef}
-          args={[planeGeo, yellowMarkingMaterial, batches.yellowDoubleCenterlines.length]}
+          args={[markingPlaneGeo, yellowMarkingMaterial, batches.yellowDoubleCenterlines.length]}
         />
       )}
 
@@ -304,7 +328,7 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       {batches.whiteEdgeLines.length > 0 && (
         <instancedMesh
           ref={edgeRef}
-          args={[planeGeo, whiteMarkingMaterial, batches.whiteEdgeLines.length]}
+          args={[markingPlaneGeo, whiteMarkingMaterial, batches.whiteEdgeLines.length]}
         />
       )}
 
@@ -312,7 +336,7 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       {batches.whiteCrosswalkStripes.length > 0 && (
         <instancedMesh
           ref={stripeRef}
-          args={[planeGeo, whiteMarkingMaterial, batches.whiteCrosswalkStripes.length]}
+          args={[markingPlaneGeo, whiteMarkingMaterial, batches.whiteCrosswalkStripes.length]}
         />
       )}
 
@@ -320,10 +344,9 @@ export const UnifiedCityRoads: React.FC<UnifiedCityRoadsProps> = ({ onRoadClick 
       {batches.whiteStopBars.length > 0 && (
         <instancedMesh
           ref={stopBarRef}
-          args={[planeGeo, whiteMarkingMaterial, batches.whiteStopBars.length]}
+          args={[markingPlaneGeo, whiteMarkingMaterial, batches.whiteStopBars.length]}
         />
       )}
     </group>
   );
 };
-
