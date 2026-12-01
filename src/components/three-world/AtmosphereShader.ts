@@ -12,7 +12,9 @@ varying vec3 vNormal;
 varying vec3 vPosition;
 
 void main() {
-  vNormal = normalize(normalMatrix * normal);
+  vec3 rawNormal = normalMatrix * normal;
+  float nLenSq = dot(rawNormal, rawNormal);
+  vNormal = nLenSq > 1e-6 ? rawNormal * inversesqrt(nLenSq) : vec3(0.0, 0.0, 1.0);
   vPosition = (modelViewMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
@@ -28,15 +30,20 @@ uniform float uAtmospherePower;
 uniform float uAtmosphereIntensity;
 
 void main() {
-  vec3 viewDir = normalize(-vPosition);
-  vec3 normal = normalize(vNormal);
+  vec3 negPos = -vPosition;
+  float pLenSq = dot(negPos, negPos);
+  vec3 viewDir = pLenSq > 1e-6 ? negPos * inversesqrt(pLenSq) : vec3(0.0, 0.0, 1.0);
+
+  float vnLenSq = dot(vNormal, vNormal);
+  vec3 normal = vnLenSq > 1e-6 ? vNormal * inversesqrt(vnLenSq) : vec3(0.0, 0.0, 1.0);
   
-  // Fresnel limb calculation: higher intensity at grazing angles (edges)
-  float rim = 1.0 - max(0.0, dot(viewDir, normal));
-  float intensity = pow(rim, uAtmospherePower) * uAtmosphereIntensity;
+  // Fresnel limb calculation: clamped strictly positive to avoid HLSL pow(0) X4008
+  float rim = max(1.0 - max(0.0, dot(viewDir, normal)), 1e-4);
+  float intensity = pow(rim, max(uAtmospherePower, 0.001)) * uAtmosphereIntensity;
 
   // Sun directional factor for daylight vs sunset rim
-  vec3 sunDir = normalize(uSunPosition);
+  float sunLenSq = dot(uSunPosition, uSunPosition);
+  vec3 sunDir = sunLenSq > 1e-6 ? uSunPosition * inversesqrt(sunLenSq) : vec3(0.0, 1.0, 0.0);
   float sunFacing = dot(normal, sunDir) * 0.5 + 0.5;
 
   // Day sapphire cyan vs sunset twilight amber

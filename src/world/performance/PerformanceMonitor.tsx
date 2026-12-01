@@ -25,8 +25,8 @@ export const PerformanceMetricsCollector: React.FC = () => {
     }
     const elapsed = now - lastTimeRef.current;
 
-    // Sample every 250ms (4Hz)
-    if (elapsed >= 250) {
+    // Sample every 1000ms (1Hz) to avoid waking worldStore subscribers on every frame
+    if (elapsed >= 1000) {
       const fps = Math.round((frameCountRef.current * 1000) / elapsed);
       const frameTimeMs = parseFloat((elapsed / frameCountRef.current).toFixed(1));
 

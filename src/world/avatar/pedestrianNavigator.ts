@@ -1,4 +1,5 @@
 import { PedestrianGraph, PedestrianEdge, PedestrianNode } from '../navigation/pedestrianGraph';
+import { getEnterableBuildingEntrances } from '../buildings/entranceRegistry';
 
 export interface WalkableSegment {
   id: string;
@@ -28,72 +29,14 @@ export interface LandmarkPortal {
   interactionRadius: number;
 }
 
-export const LANDMARK_PORTALS: LandmarkPortal[] = [
-  {
-    id: 'hq',
-    name: 'DEVELOPER HQ',
-    subtitle: 'Signature Technology Campus & Full-Stack Citadel',
-    portalX: 0,
-    portalZ: 9.5,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'innovation',
-    name: 'INNOVATION & PROJECTS CENTER',
-    subtitle: 'Interactive Software Engineering Hub',
-    portalX: 29.5,
-    portalZ: -40,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'skills',
-    name: 'SKILLS & TECHNOLOGY TOWER',
-    subtitle: 'Full-Stack Technical Monolith',
-    portalX: -29.5,
-    portalZ: 0,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'career',
-    name: 'CAREER & EXPERIENCE CENTER',
-    subtitle: 'Production Enterprise Milestones',
-    portalX: 29.5,
-    portalZ: 0,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'about',
-    name: 'ABOUT ME STUDIO',
-    subtitle: 'Developer Philosophy & Craftsmanship',
-    portalX: 0,
-    portalZ: -30.5,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'contact',
-    name: 'CONTACT & COLLABORATION HUB',
-    subtitle: 'Direct Communication & Message Dispatch',
-    portalX: -40,
-    portalZ: 30.5,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'ai',
-    name: 'AI RESEARCH & INNOVATION CENTER',
-    subtitle: 'Neural Intelligence & Multimodal Systems',
-    portalX: 0,
-    portalZ: 30.5,
-    interactionRadius: 2.8,
-  },
-  {
-    id: 'cloud',
-    name: 'CLOUD ECOSYSTEM HUB',
-    subtitle: 'Connect • Build • Deploy',
-    portalX: 40,
-    portalZ: 30.5,
-    interactionRadius: 2.8,
-  },
-];
+export const LANDMARK_PORTALS: LandmarkPortal[] = getEnterableBuildingEntrances().map((entry) => ({
+  id: entry.id,
+  name: entry.name,
+  subtitle: entry.subtitle,
+  portalX: entry.entranceApproachPosition[0],
+  portalZ: entry.entranceApproachPosition[2],
+  interactionRadius: entry.interactionRadius,
+}));
 
 export class PedestrianNavigator {
   public segments: WalkableSegment[] = [];

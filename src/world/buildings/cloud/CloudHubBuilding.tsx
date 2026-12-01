@@ -61,6 +61,10 @@ export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
   const hvacFan2Ref = useRef<THREE.Mesh>(null);
 
   useFrame((state, delta) => {
+    const dx = state.camera.position.x - position[0];
+    const dz = state.camera.position.z - position[2];
+    if (dx * dx + dz * dz > 5625) return; // Gate offscreen/far animations (>75m)
+
     const t = state.clock.getElapsedTime();
 
     if (radarRef.current) {

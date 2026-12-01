@@ -22,6 +22,7 @@ import { getCityRoadNetwork, CityBlockData } from './WorldConfig';
 import { AvatarInteractionPrompt } from './avatar/AvatarInteractionPrompt';
 import { AvatarMobileControls } from './avatar/AvatarMobileControls';
 import { PointerLockOverlay } from './avatar/PointerLockOverlay';
+import { MovementDebugOverlay } from './avatar/PlayableBoundaryDebug';
 import { HQ_SPATIAL_PANEL_SLOTS } from './buildings/hq/HQSpatialMounts';
 import { HQExhibitDetailOverlay } from './buildings/hq/HQExhibitDetailOverlay';
 import { CityMinimapHUD } from './navigation/CityMinimapHUD';
@@ -73,6 +74,7 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
   const activeInteriorBuilding = useWorldStore((s) => s.activeInteriorBuilding);
   const hqNearExit = useWorldStore((s) => s.hqNearExit);
   const hqHighlightedPanel = useWorldStore((s) => s.hqHighlightedPanel);
+  const hqExpandedPanel = useWorldStore((s) => s.hqExpandedPanel);
   const qualityProfile = useWorldStore((s) => s.qualityProfile);
   const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
   const toggleQualityProfile = useWorldStore((s) => s.toggleQualityProfile);
@@ -474,7 +476,13 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       />
 
       {/* 2. Top Navigation Bar (Portfolio Navigation, Mode Selectors & Landmark Navigation) */}
-      <header className="fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none">
+      <header
+        className={`fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none transition-[padding] duration-200 ${
+          cameraMode === 'avatar' && selectedOverlay === null && hqExpandedPanel === null
+            ? 'pr-[168px] sm:pr-[232px]'
+            : ''
+        }`}
+      >
         {/* Row 1: Left Portfolio Navigation & Right System Controls */}
         <div className="flex items-center justify-between gap-2 w-full">
           {/* Left: Classic Portfolio Return, Story Switcher & Development Status */}
@@ -935,7 +943,11 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       {isCameraPresetMenuOpen && (
         <aside
           aria-label="Camera Presets Menu"
-          className="fixed top-24 sm:top-28 right-3 sm:right-4 z-40 w-72 max-h-[min(480px,calc(100vh-140px))] overflow-y-auto rounded-2xl bg-zinc-950/95 border border-cyan-500/30 backdrop-blur-xl p-3 shadow-2xl pointer-events-auto text-zinc-300 animate-in fade-in slide-in-from-right-4 duration-200"
+          className={`fixed right-3 sm:right-4 z-40 w-72 overflow-y-auto rounded-2xl bg-zinc-950/95 border border-cyan-500/30 backdrop-blur-xl p-3 shadow-2xl pointer-events-auto text-zinc-300 animate-in fade-in slide-in-from-right-4 duration-200 ${
+            cameraMode === 'avatar'
+              ? 'top-48 sm:top-[248px] max-h-[min(420px,calc(100vh-270px))]'
+              : 'top-24 sm:top-28 max-h-[min(480px,calc(100vh-140px))]'
+          }`}
         >
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
             <div className="flex items-center gap-2">
@@ -1107,8 +1119,9 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       </div>
       )}
 
-      {/* 4. Real-Time Performance Monitor Overlay & GTA-Style Minimap */}
+      {/* 4. Real-Time Performance Monitor Overlay, Debug Telemetry & GTA-Style Minimap */}
       <PerformanceMonitorHUD />
+      <MovementDebugOverlay />
       <CityMinimapHUD />
 
       {/* 5. Interactive Portfolio District Modal Overlays */}

@@ -159,6 +159,51 @@ function getDirectoryTexture(
   return texture;
 }
 
+// Shared static geometries & materials across all directory boards
+const _dirPlinthGeo = new THREE.BoxGeometry(0.92, 0.12, 0.36);
+const _dirFlangeGeo = new THREE.BoxGeometry(0.84, 0.015, 0.28);
+const _dirPostGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.25, 16);
+const _dirHousingGeo = new THREE.BoxGeometry(0.76, 1.05, 0.08);
+const _dirFaceGeo = new THREE.PlaneGeometry(0.70, 0.98);
+const _dirHoodGeo = new THREE.BoxGeometry(0.78, 0.04, 0.12);
+const _dirLedGeo = new THREE.BoxGeometry(0.68, 0.01, 0.02);
+
+const _sharedDirDarkMetalMat = new THREE.MeshStandardMaterial({
+  color: '#0f172a',
+  roughness: 0.35,
+  metalness: 0.85,
+});
+const _sharedDirGraniteMat = new THREE.MeshStandardMaterial({
+  color: '#1e293b',
+  roughness: 0.8,
+  metalness: 0.15,
+});
+const _sharedDirStainlessMat = new THREE.MeshStandardMaterial({
+  color: '#94a3b8',
+  roughness: 0.25,
+  metalness: 0.9,
+});
+const _sharedDirAcrylicMat = new THREE.MeshStandardMaterial({
+  color: '#ffffff',
+  roughness: 0.12,
+  metalness: 0.1,
+  transparent: true,
+  opacity: 0.22,
+});
+const _luminaireMatCache = new Map<string, THREE.MeshStandardMaterial>();
+function getLuminaireMat(accentColor: string): THREE.MeshStandardMaterial {
+  let mat = _luminaireMatCache.get(accentColor);
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: accentColor,
+      emissiveIntensity: 1.5,
+    });
+    _luminaireMatCache.set(accentColor, mat);
+  }
+  return mat;
+}
+
 /**
  * Phase 2.2.1 — Reusable Street-Level Building Directory Board
  * Standing physical pedestal pylon placed on the sidewalk near building entrances.
@@ -179,96 +224,46 @@ export const StreetDirectoryBoard: React.FC<StreetDirectoryBoardProps> = ({
 
   const materials = useMemo(() => {
     return {
-      darkAnodizedMetal: new THREE.MeshStandardMaterial({
-        color: '#0f172a',
-        roughness: 0.35,
-        metalness: 0.85,
-      }),
-      granitePlinth: new THREE.MeshStandardMaterial({
-        color: '#1e293b',
-        roughness: 0.8,
-        metalness: 0.15,
-      }),
-      stainlessPosts: new THREE.MeshStandardMaterial({
-        color: '#94a3b8',
-        roughness: 0.25,
-        metalness: 0.9,
-      }),
+      darkAnodizedMetal: _sharedDirDarkMetalMat,
+      granitePlinth: _sharedDirGraniteMat,
+      stainlessPosts: _sharedDirStainlessMat,
       signFace: new THREE.MeshStandardMaterial({
         map: texture,
         roughness: 0.4,
         metalness: 0.2,
       }),
-      acrylicCover: new THREE.MeshPhysicalMaterial({
-        color: '#ffffff',
-        roughness: 0.1,
-        transparent: true,
-        opacity: 0.25,
-        ior: 1.49,
-        clearcoat: 1.0,
-      }),
-      topLuminaire: new THREE.MeshStandardMaterial({
-        color: '#ffffff',
-        emissive: accentColor,
-        emissiveIntensity: 1.5,
-      }),
+      acrylicCover: _sharedDirAcrylicMat,
+      topLuminaire: getLuminaireMat(accentColor),
     };
   }, [texture, accentColor]);
 
   return (
     <group position={position} rotation={rotation}>
       {/* 1. Base Granite Plinth (rests on sidewalk at ground level) */}
-      <mesh position={[0, 0.06, 0]} receiveShadow>
-        <boxGeometry args={[0.92, 0.12, 0.36]} />
-        <primitive object={materials.granitePlinth} attach="material" />
-      </mesh>
+      <mesh position={[0, 0.06, 0]} geometry={_dirPlinthGeo} material={materials.granitePlinth} receiveShadow />
 
       {/* Stainless Base Flange Plate */}
-      <mesh position={[0, 0.125, 0]}>
-        <boxGeometry args={[0.84, 0.015, 0.28]} />
-        <primitive object={materials.stainlessPosts} attach="material" />
-      </mesh>
+      <mesh position={[0, 0.125, 0]} geometry={_dirFlangeGeo} material={materials.stainlessPosts} />
 
       {/* 2. Twin Structural Vertical Stanchions */}
-      <mesh position={[-0.36, 0.75, 0]}>
-        <cylinderGeometry args={[0.035, 0.035, 1.25, 16]} />
-        <primitive object={materials.stainlessPosts} attach="material" />
-      </mesh>
-      <mesh position={[0.36, 0.75, 0]}>
-        <cylinderGeometry args={[0.035, 0.035, 1.25, 16]} />
-        <primitive object={materials.stainlessPosts} attach="material" />
-      </mesh>
+      <mesh position={[-0.36, 0.75, 0]} geometry={_dirPostGeo} material={materials.stainlessPosts} />
+      <mesh position={[0.36, 0.75, 0]} geometry={_dirPostGeo} material={materials.stainlessPosts} />
 
       {/* 3. Main Directory Tablet Frame (Oriented at comfortable reading angle) */}
       <group position={[0, 1.05, 0]}>
         {/* Dark Metal Enclosure Shell */}
-        <mesh position={[0, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.76, 1.05, 0.08]} />
-          <primitive object={materials.darkAnodizedMetal} attach="material" />
-        </mesh>
+        <mesh position={[0, 0, 0]} geometry={_dirHousingGeo} material={materials.darkAnodizedMetal} receiveShadow />
 
         {/* Front Information Display Face */}
-        <mesh position={[0, 0, 0.042]}>
-          <planeGeometry args={[0.70, 0.98]} />
-          <primitive object={materials.signFace} attach="material" />
-        </mesh>
+        <mesh position={[0, 0, 0.042]} geometry={_dirFaceGeo} material={materials.signFace} />
 
         {/* Clear Protective Acrylic Glass Face */}
-        <mesh position={[0, 0, 0.046]}>
-          <planeGeometry args={[0.70, 0.98]} />
-          <primitive object={materials.acrylicCover} attach="material" />
-        </mesh>
+        <mesh position={[0, 0, 0.046]} geometry={_dirFaceGeo} material={materials.acrylicCover} />
 
         {/* Top Hood Overhead LED Luminaire Trough */}
-        <mesh position={[0, 0.54, 0.04]}>
-          <boxGeometry args={[0.78, 0.04, 0.12]} />
-          <primitive object={materials.darkAnodizedMetal} attach="material" />
-        </mesh>
+        <mesh position={[0, 0.54, 0.04]} geometry={_dirHoodGeo} material={materials.darkAnodizedMetal} />
         {/* Downward LED Emitter Strip */}
-        <mesh position={[0, 0.518, 0.06]}>
-          <boxGeometry args={[0.68, 0.01, 0.02]} />
-          <primitive object={materials.topLuminaire} attach="material" />
-        </mesh>
+        <mesh position={[0, 0.518, 0.06]} geometry={_dirLedGeo} material={materials.topLuminaire} />
       </group>
     </group>
   );

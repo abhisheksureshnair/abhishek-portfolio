@@ -60,11 +60,15 @@ const OceanVertexShader = `
                (cos(pos.x * 0.075 + pos.y * 0.065 + t * 1.80) * 0.065 * 0.08) +
                (cos(pos.x * 0.160 - pos.y * 0.140 + t * 2.60) * 0.140 * 0.035);
 
-    vec3 localNormal = normalize(vec3(-dx * 1.8, -dy * 1.8, 1.0));
+    vec3 rawLocalNormal = vec3(-dx * 1.8, -dy * 1.8, 1.0);
+    float lnSq = dot(rawLocalNormal, rawLocalNormal);
+    vec3 localNormal = lnSq > 1e-6 ? rawLocalNormal * inversesqrt(lnSq) : vec3(0.0, 0.0, 1.0);
 
     vec4 worldPos = modelMatrix * vec4(pos, 1.0);
     vWorldPosition = worldPos.xyz;
-    vNormal = normalize(mat3(modelMatrix) * localNormal);
+    vec3 rawWorldNormal = mat3(modelMatrix) * localNormal;
+    float wnSq = dot(rawWorldNormal, rawWorldNormal);
+    vNormal = wnSq > 1e-6 ? rawWorldNormal * inversesqrt(wnSq) : vec3(0.0, 1.0, 0.0);
 
     gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
@@ -89,7 +93,8 @@ const OceanFragmentShader = `
   varying float vWaveCrest;
 
   void main() {
-    vec3 normal = normalize(vNormal);
+    float nLenSq = dot(vNormal, vNormal);
+    vec3 normal = nLenSq > 1e-6 ? vNormal * inversesqrt(nLenSq) : vec3(0.0, 1.0, 0.0);
     vec3 toCamera = cameraPosition - vWorldPosition;
     float toCamLenSq = dot(toCamera, toCamera);
     vec3 viewDir = toCamLenSq > 1e-6 ? toCamera * inversesqrt(toCamLenSq) : vec3(0.0, 1.0, 0.0);
@@ -97,15 +102,15 @@ const OceanFragmentShader = `
     float sunLenSq = dot(uSunDirection, uSunDirection);
     vec3 sunDir = sunLenSq > 1e-6 ? uSunDirection * inversesqrt(sunLenSq) : vec3(0.0, 1.0, 0.0);
 
-    // Fresnel reflectance factor: water reflects significantly more at grazing angles
+    // Fresnel reflectance factor (positive base prevents HLSL pow(0) X4008)
     float ndotv = max(dot(normal, viewDir), 0.0);
-    float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.5);
+    float fresnel = 0.04 + 0.96 * pow(max(1.0 - ndotv, 1e-4), 4.5);
 
     // Dual-specular sunlight reflection:
     vec3 halfSum = sunDir + viewDir;
     float halfLenSq = dot(halfSum, halfSum);
     vec3 halfVec = halfLenSq > 1e-6 ? halfSum * inversesqrt(halfLenSq) : normal;
-    float ndoth = max(dot(normal, halfVec), 0.0);
+    float ndoth = max(dot(normal, halfVec), 1e-4);
     // 1. Sharp sparkling core highlight
     float sharpSpec = pow(ndoth, 140.0) * 2.2;
     // 2. Broader microfacet sea sheen
@@ -113,7 +118,7 @@ const OceanFragmentShader = `
     vec3 specular = uSunColor * (sharpSpec + broadSpec);
 
     // Distance to island center for multi-tier depth coloring
-    float distToCenter = length(vWorldPosition.xz);
+    float distToCenter = sqrt(max(dot(vWorldPosition.xz, vWorldPosition.xz), 1e-6));
 
     // Gradient: Shoreline (500m-580m) -> Coastal Shelf (580m-850m) -> Deep Ocean (>850m)
     float coastalT = smoothstep(510.0, 680.0, distToCenter);
@@ -136,7 +141,8 @@ const OceanFragmentShader = `
     vec3 finalColor = mix(waterColor, skyReflectColor, fresnel * 0.70) + specular;
 
     // Smooth atmospheric horizon blending (safe denominator prevents X4008 division-by-zero)
-    float dist = length(vWorldPosition - cameraPosition);
+    vec3 camDelta = vWorldPosition - cameraPosition;
+    float dist = sqrt(max(dot(camDelta, camDelta), 1e-6));
     float fogRange = max(uFogFar - uFogNear, 0.0001);
     float fogFactor = clamp((dist - uFogNear) / fogRange, 0.0, 1.0);
     fogFactor = fogFactor * fogFactor; // Quadratic ease
@@ -220,7 +226,8 @@ export const OceanWater: React.FC = () => {
 
   useFrame((_, delta) => {
     if (materialRef.current) {
-      materialRef.current.uniforms.uTime.value += delta;
+      materialRef.current.uniforms.uTime.value =
+        (materialRef.current.uniforms.uTime.value + Math.min(delta, 0.1)) % 12566.37;
     }
   });
 

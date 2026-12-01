@@ -16,6 +16,7 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
   const isInteracting = useWorldStore((s) => s.isInteracting);
   const isAvatarControlsEnabled = useWorldStore((s) => s.isAvatarControlsEnabled);
   const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
+  const activeNavigationTargetId = useWorldStore((s) => s.activeNavigationTargetId);
 
   // Hide prompt if no nearby entrance, not in avatar mode, intro/HQ transition active, or modal open
   if (!prompt || cameraMode !== 'avatar' || isInteracting || !isAvatarControlsEnabled || hqInteriorPhase !== 'outside') {
@@ -24,7 +25,7 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
 
   const isHQ = prompt.id === 'hq';
   const isSkills = prompt.id === 'skills';
-  const isWalkInBuilding = isHQ || isSkills;
+  const isDestinationReached = activeNavigationTargetId === prompt.id;
 
   return (
     <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 pointer-events-auto select-none animate-in fade-in zoom-in-95 duration-200">
@@ -40,11 +41,13 @@ export const AvatarInteractionPrompt: React.FC<AvatarInteractionPromptProps> = (
             {prompt.name}
           </span>
           <span className="text-[11px] text-zinc-400 font-sans line-clamp-1">
-            {isHQ
+            {isDestinationReached
+              ? 'Destination Reached — Press E to Enter'
+              : isHQ
               ? 'Press E to Enter Headquarters'
               : isSkills
               ? 'Press E to Enter Skills Tower'
-              : prompt.subtitle}
+              : `Press E to Enter — ${prompt.subtitle}`}
           </span>
         </div>
 

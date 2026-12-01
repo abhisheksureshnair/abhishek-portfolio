@@ -57,7 +57,11 @@ export const AIResearchBuilding: React.FC<AIResearchBuildingProps> = ({
   const orbitalRing1Ref = useRef<THREE.Group>(null);
   const orbitalRing2Ref = useRef<THREE.Group>(null);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const dx = state.camera.position.x - position[0];
+    const dz = state.camera.position.z - position[2];
+    if (dx * dx + dz * dz > 5625) return; // Gate offscreen/far animations (>75m)
+
     if (holoSphereRef.current) {
       holoSphereRef.current.rotation.y += delta * 0.4;
     }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Html } from '@react-three/drei';
 import { getCityRoadNetwork } from './cityGridBuilder';
 import { getPedestrianGraph } from './pedestrianGraph';
-import { LANDMARK_PORTALS } from '../avatar/pedestrianNavigator';
+import { BUILDING_ENTRANCE_REGISTRY } from '../buildings/entranceRegistry';
 import { useWorldStore } from '../stores/worldStore';
 
 export const NavigationDebugOverlay: React.FC = () => {
@@ -189,20 +189,23 @@ export const NavigationDebugOverlay: React.FC = () => {
       })}
 
       {/* 8. Landmark Portal Interaction Zones */}
-      {LANDMARK_PORTALS.map((portal) => (
-        <group key={`portal-zone-${portal.id}`} position={[portal.portalX, 0.25, portal.portalZ]}>
-          {/* Ring */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[portal.interactionRadius - 0.15, portal.interactionRadius, 32]} />
-            <meshBasicMaterial color="#06b6d4" opacity={0.4} transparent side={THREE.DoubleSide} />
-          </mesh>
-          <Html center distanceFactor={35} className="pointer-events-none select-none">
-            <div className="bg-black/85 border border-cyan-400 text-cyan-300 font-mono text-[9px] px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap">
-              {portal.name} Portal ({portal.interactionRadius}m)
-            </div>
-          </Html>
-        </group>
-      ))}
+      {BUILDING_ENTRANCE_REGISTRY.map((entry) => {
+        const [ax, ay, az] = entry.entranceApproachPosition;
+        return (
+          <group key={`portal-zone-${entry.id}`} position={[ax, ay + 0.04, az]}>
+            {/* Ring */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[entry.interactionRadius - 0.12, entry.interactionRadius, 32]} />
+              <meshBasicMaterial color={entry.color} opacity={0.45} transparent side={THREE.DoubleSide} />
+            </mesh>
+            <Html center distanceFactor={35} className="pointer-events-none select-none">
+              <div className="bg-black/85 border border-cyan-400 text-cyan-300 font-mono text-[9px] px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap">
+                {entry.shortName} Door ({entry.interactionRadius}m)
+              </div>
+            </Html>
+          </group>
+        );
+      })}
     </group>
   );
 };

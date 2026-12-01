@@ -193,25 +193,37 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       const { isInteracting: interacting, isAvatarControlsEnabled } = worldStore.getState();
       if (interacting || !isAvatarControlsEnabled) return;
       if (document.pointerLockElement !== dom) {
-        dom.requestPointerLock?.().catch(() => {});
+        try {
+          const maybePromise = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
+          maybePromise?.catch?.(() => {});
+        } catch {
+          // Ignore browsers throwing synchronously on pointer lock request
+        }
       }
     };
 
     const onPointerLockChange = () => {
       const locked = document.pointerLockElement === dom;
       isPointerLockedRef.current = locked;
+      isDraggingRef.current = false;
+      avatarGameplayState.isPointerLocked = locked;
       worldStore.getState().setIsPointerLocked(locked);
     };
 
     const onPointerLockError = () => {
       isPointerLockedRef.current = false;
+      isDraggingRef.current = false;
+      avatarGameplayState.isPointerLocked = false;
       worldStore.getState().setIsPointerLocked(false);
     };
 
     // Mouse look: Pointer Lock or Fallback Drag (Zero GC heap allocations)
     const onMouseMove = (e: MouseEvent) => {
       const { isInteracting: interacting, isAvatarControlsEnabled } = worldStore.getState();
-      if (interacting || !isAvatarControlsEnabled) return;
+      if (interacting || !isAvatarControlsEnabled) {
+        isDraggingRef.current = false;
+        return;
+      }
 
       const isFirstPerson = worldStore.getState().hqInteriorPhase === 'inside';
       focusTargetRef.current = null; // User mouse input overrides auto-focus immediately
@@ -254,6 +266,8 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
     window.addEventListener('mousemove', onMouseMove);
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('blur', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
@@ -263,7 +277,12 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       window.removeEventListener('mousemove', onMouseMove);
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
+      isDraggingRef.current = false;
+      isPointerLockedRef.current = false;
+      avatarGameplayState.isPointerLocked = false;
       if (document.pointerLockElement === dom) {
         document.exitPointerLock?.();
       }
@@ -278,13 +297,17 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
     }
   }, [isInteracting, gl]);
 
-  // 4. Frame-Rate Independent Camera Follow Loop (Priority 2: runs immediately after avatar locomotion)
+  // 4. Frame-Rate Independent Camera Follow Loop
   useFrame((_, delta) => {
     if (cameraMode !== 'avatar') return;
+    const camStart = performance.now();
     const dt = Math.min(delta, 0.05);
 
     const avatarPos = avatarPosRef.current;
-    if (!avatarPos) return;
+    if (!avatarPos) {
+      avatarGameplayState.cameraDurationMs = performance.now() - camStart;
+      return;
+    }
 
     // First frame initialization if needed
     if (!avatarGameplayState.hasInitialized && avatarQuatRef?.current) {
@@ -332,21 +355,19 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
         camera.position.y += (eyeY - camera.position.y) * fpFactor;
         camera.position.z += (eyeZ - camera.position.z) * fpFactor;
 
-        // First-person look direction from yaw/pitch (non-inverted: mouse up -> pitch increases -> lookY increases)
         const cosPitch = Math.cos(pitch);
         const lookX = camera.position.x - cosPitch * Math.sin(yaw) * 4.0;
         const lookY = camera.position.y + Math.sin(pitch) * 4.0;
         const lookZ = camera.position.z - cosPitch * Math.cos(yaw) * 4.0;
         camera.lookAt(lookX, lookY, lookZ);
+        avatarGameplayState.cameraDurationMs = performance.now() - camStart;
         return;
       }
 
-      // 'entering' or 'exiting': smoothly blend between 3rd-person follow and 1st-person eye-level
       if (hqPhase === 'entering') {
         const passedDoor = isSkills ? avatarPos.x < -33.5 : avatarPos.z < 6.2;
         const targetBlend = passedDoor ? 1.0 : 0.0;
         interiorBlendRef.current += (targetBlend - interiorBlendRef.current) * Math.min(1.0, dt * 3.2);
-        // Gently align yaw toward interior focal direction (West = PI/2 for Skills, North = 0 for HQ)
         if (passedDoor) {
           const desiredYaw = isSkills ? Math.PI / 2 : 0;
           let diff = (desiredYaw - avatarGameplayState.cameraYaw) % (Math.PI * 2);
@@ -356,7 +377,6 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
           avatarGameplayState.cameraPitch += (0.04 - avatarGameplayState.cameraPitch) * Math.min(1.0, dt * 3.5);
         }
       } else {
-        // 'exiting': blend back to 3rd-person follow
         interiorBlendRef.current += (0.0 - interiorBlendRef.current) * Math.min(1.0, dt * 3.8);
         avatarGameplayState.cameraPitch += (0.2618 - avatarGameplayState.cameraPitch) * Math.min(1.0, dt * 3.5);
       }
@@ -391,6 +411,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
         THREE.MathUtils.lerp(_camLookTarget.y, fpLookY, b),
         THREE.MathUtils.lerp(_camLookTarget.z, fpLookZ, b)
       );
+      avatarGameplayState.cameraDurationMs = performance.now() - camStart;
       return;
     }
 
@@ -406,7 +427,6 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
           introElapsedRef.current += dt;
         }
         const rawT = Math.min(1, introElapsedRef.current / INTRO_DURATION);
-        // Smooth cubic ease-in-out
         const easedT =
           rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
 
@@ -443,6 +463,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
           worldStore.getState().setHasCompletedInitialIntro(true);
           worldStore.getState().setIsAvatarControlsEnabled(true);
         }
+        avatarGameplayState.cameraDurationMs = performance.now() - camStart;
         return;
       }
     }
@@ -480,7 +501,6 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       camera.lookAt(_camLookTarget);
       isFirstMountRef.current = false;
     } else {
-      // Spring-smoothed camera position follow (GTA-style follow without delayed lag)
       const followFactor = 1.0 - Math.exp(-16.0 * dt);
       camera.position.x += (desiredCamX - camera.position.x) * followFactor;
       camera.position.y += (desiredCamY - camera.position.y) * followFactor;
@@ -502,8 +522,9 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       camera.position.set(_camLookTarget.x, _camLookTarget.y + 1.2, _camLookTarget.z + 3.5);
       camera.up.set(0, 1, 0);
       camera.lookAt(_camLookTarget);
-      return;
     }
+
+    avatarGameplayState.cameraDurationMs = performance.now() - camStart;
   }); // Default priority: runs with frame loop, preserving R3F automatic scene render
 
   return null;

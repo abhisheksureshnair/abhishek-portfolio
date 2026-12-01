@@ -137,6 +137,10 @@ export interface WorldState {
   showPerfMonitor: boolean;
   showNavDebug: boolean;
   showCollisionDebug: boolean;
+  stuckRecoveryAvailable: boolean;
+  activeNavigationTargetId: string | null;
+  activeNavigationRoutePoints: [number, number][];
+  activeNavigationError: string | null;
   activeLandmarkPrompt: { id: string; name: string; subtitle: string } | null;
   isInteracting: boolean;
   isPointerLocked: boolean;
@@ -177,6 +181,12 @@ export interface WorldState {
   togglePerfMonitor: () => void;
   toggleNavDebug: () => void;
   toggleCollisionDebug: () => void;
+  setStuckRecoveryAvailable: (available: boolean) => void;
+  setActiveNavigation: (
+    targetId: string | null,
+    routePoints?: [number, number][],
+    error?: string | null
+  ) => void;
   setPerformanceStats: (stats: Partial<PerformanceStats>) => void;
   setIsSceneReady: (ready: boolean) => void;
   setIsAvatarReady: (ready: boolean) => void;
@@ -208,6 +218,10 @@ let state: WorldState = {
   showPerfMonitor: true,
   showNavDebug: false,
   showCollisionDebug: false,
+  stuckRecoveryAvailable: false,
+  activeNavigationTargetId: null,
+  activeNavigationRoutePoints: [],
+  activeNavigationError: null,
   activeLandmarkPrompt: null,
   isInteracting: false,
   isPointerLocked: false,
@@ -281,6 +295,13 @@ let state: WorldState = {
   togglePerfMonitor: () => update({ showPerfMonitor: !state.showPerfMonitor }),
   toggleNavDebug: () => update({ showNavDebug: !state.showNavDebug }),
   toggleCollisionDebug: () => update({ showCollisionDebug: !state.showCollisionDebug }),
+  setStuckRecoveryAvailable: (stuckRecoveryAvailable) => update({ stuckRecoveryAvailable }),
+  setActiveNavigation: (activeNavigationTargetId, routePoints = [], error = null) =>
+    update({
+      activeNavigationTargetId,
+      activeNavigationRoutePoints: routePoints,
+      activeNavigationError: error,
+    }),
   setPerformanceStats: (partial) =>
     update({ performanceStats: { ...state.performanceStats, ...partial } }),
   setIsSceneReady: (isSceneReady) => update({ isSceneReady }),

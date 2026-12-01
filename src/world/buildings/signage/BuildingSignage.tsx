@@ -110,6 +110,51 @@ export interface BuildingSignageProps {
   backlight?: boolean;
 }
 
+const _unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const _unitPlaneGeo = new THREE.PlaneGeometry(1, 1);
+const _sharedTrimMat = new THREE.MeshStandardMaterial({
+  color: '#0f172a',
+  roughness: 0.35,
+  metalness: 0.85,
+});
+const _panelMatCache = new Map<string, THREE.MeshStandardMaterial>();
+const _backlightMatCache = new Map<string, THREE.MeshBasicMaterial>();
+const _fixtureMatCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function getCachedPanelMat(panelColor: string): THREE.MeshStandardMaterial {
+  let m = _panelMatCache.get(panelColor);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: panelColor, roughness: 0.45, metalness: 0.65 });
+    _panelMatCache.set(panelColor, m);
+  }
+  return m;
+}
+
+function getCachedBacklightMat(emissiveColor: string): THREE.MeshBasicMaterial {
+  let m = _backlightMatCache.get(emissiveColor);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color: emissiveColor, transparent: true, opacity: 0.35 });
+    _backlightMatCache.set(emissiveColor, m);
+  }
+  return m;
+}
+
+function getCachedFixtureMat(emissiveColor: string, emissiveIntensity: number): THREE.MeshStandardMaterial {
+  const key = `${emissiveColor}_${emissiveIntensity.toFixed(2)}`;
+  let m = _fixtureMatCache.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      emissive: emissiveColor,
+      emissiveIntensity: emissiveIntensity * 0.6,
+      roughness: 0.2,
+      metalness: 0.9,
+    });
+    _fixtureMatCache.set(key, m);
+  }
+  return m;
+}
+
 /**
  * Phase 2.3 Reusable Architectural Building Identification Signage System
  * 
@@ -131,7 +176,6 @@ export const BuildingSignage: React.FC<BuildingSignageProps> = ({
   subtitleColor = '#38bdf8',
   emissiveColor = '#38bdf8',
   emissiveIntensity = 1.6,
-  mountingStyle = 'wall-panel',
   backlight = true,
 }) => {
   const signageTexture = useMemo(() => {
@@ -154,29 +198,10 @@ export const BuildingSignage: React.FC<BuildingSignageProps> = ({
     });
   }, [signageTexture]);
 
-  const panelHousingMaterial = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: panelColor,
-      roughness: 0.45,
-      metalness: 0.65,
-    });
-  }, [panelColor]);
-
-  const trimMaterial = useMemo(() => {
-    return new THREE.MeshStandardMaterial({
-      color: '#0f172a',
-      roughness: 0.35,
-      metalness: 0.85,
-    });
-  }, []);
-
-  const backlightMaterial = useMemo(() => {
-    return new THREE.MeshBasicMaterial({
-      color: emissiveColor,
-      transparent: true,
-      opacity: 0.35,
-    });
-  }, [emissiveColor]);
+  const panelHousingMaterial = getCachedPanelMat(panelColor);
+  const trimMaterial = _sharedTrimMat;
+  const backlightMaterial = getCachedBacklightMat(emissiveColor);
+  const fixtureMaterial = getCachedFixtureMat(emissiveColor, emissiveIntensity);
 
   const actualScale: [number, number, number] = Array.isArray(scale)
     ? scale
@@ -185,42 +210,47 @@ export const BuildingSignage: React.FC<BuildingSignageProps> = ({
   return (
     <group position={position} rotation={rotation} scale={actualScale}>
       {/* 1. Main Beveled Architectural Backing Box */}
-      <mesh position={[0, 0, panelDepth / 2]} receiveShadow castShadow>
-        <boxGeometry args={[width, height, panelDepth]} />
-        <primitive object={panelHousingMaterial} attach="material" />
-      </mesh>
+      <mesh
+        position={[0, 0, panelDepth / 2]}
+        scale={[width, height, panelDepth]}
+        geometry={_unitBoxGeo}
+        material={panelHousingMaterial}
+        receiveShadow
+      />
 
       {/* 2. Architectural Perimeter Trim Frame */}
-      <mesh position={[0, 0, panelDepth / 2]}>
-        <boxGeometry args={[width + 0.06, height + 0.06, panelDepth * 0.9]} />
-        <primitive object={trimMaterial} attach="material" />
-      </mesh>
+      <mesh
+        position={[0, 0, panelDepth / 2]}
+        scale={[width + 0.06, height + 0.06, panelDepth * 0.9]}
+        geometry={_unitBoxGeo}
+        material={trimMaterial}
+      />
 
       {/* 3. High-Resolution Inscribed Signage Face Panel */}
-      <mesh position={[0, 0, panelDepth + 0.005]}>
-        <planeGeometry args={[width * 0.98, height * 0.92]} />
-        <primitive object={signFaceMaterial} attach="material" />
-      </mesh>
+      <mesh
+        position={[0, 0, panelDepth + 0.005]}
+        scale={[width * 0.98, height * 0.92, 1]}
+        geometry={_unitPlaneGeo}
+        material={signFaceMaterial}
+      />
 
       {/* 4. Subtle Rear LED Backlight Halo Plate */}
       {backlight && (
-        <mesh position={[0, 0, -0.01]}>
-          <planeGeometry args={[width + 0.30, height + 0.25]} />
-          <primitive object={backlightMaterial} attach="material" />
-        </mesh>
+        <mesh
+          position={[0, 0, -0.01]}
+          scale={[width + 0.30, height + 0.25, 1]}
+          geometry={_unitPlaneGeo}
+          material={backlightMaterial}
+        />
       )}
 
       {/* 5. Top Architectural Metallic Light Fixture Trough */}
-      <mesh position={[0, height / 2 + 0.02, panelDepth * 0.7]}>
-        <boxGeometry args={[width - 0.2, 0.03, panelDepth * 0.6]} />
-        <meshStandardMaterial
-          color="#e2e8f0"
-          emissive={emissiveColor}
-          emissiveIntensity={emissiveIntensity * 0.6}
-          roughness={0.2}
-          metalness={0.9}
-        />
-      </mesh>
+      <mesh
+        position={[0, height / 2 + 0.02, panelDepth * 0.7]}
+        scale={[width - 0.2, 0.03, panelDepth * 0.6]}
+        geometry={_unitBoxGeo}
+        material={fixtureMaterial}
+      />
     </group>
   );
 };

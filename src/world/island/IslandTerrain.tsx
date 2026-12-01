@@ -46,7 +46,18 @@ export const IslandTerrain: React.FC<IslandTerrainProps> = ({ onGroundClick }) =
   // 2. Survey foundations for the remaining unbuilt protected central portfolio plots
   // Built parcels (HQ, Innovation Center, Skills Tower, Civic Plaza, Career Center, About Studio, Contact Hub, AI Research Center) manage their own plinths & forecourts
   const BUILT_PORTFOLIO_BLOCK_IDS = useMemo(
-    () => new Set(['block-0-0', 'block-1-1', 'block-0-2', 'block-1-0', 'block-1-2', 'block-0-1', 'block-2-0', 'block-2-1']),
+    () =>
+      new Set([
+        'block-0-0',
+        'block-1-1',
+        'block-0-2',
+        'block-1-0',
+        'block-1-2',
+        'block-0-1',
+        'block-2-0',
+        'block-2-1',
+        'block-2-2',
+      ]),
     []
   );
 

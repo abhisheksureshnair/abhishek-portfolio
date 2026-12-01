@@ -7,6 +7,9 @@ interface ModularBuildingRendererProps {
   referenceBlockOnly?: boolean;
 }
 
+const _sharedBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const _sharedCylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
+
 /**
  * Phase 2.0 Modular 3D American Downtown Architecture Renderer
  * 
@@ -133,8 +136,8 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
     apply(clearanceRef, batches.parkingClearanceBars);
   }, [batches]);
 
-  const boxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const cylGeo = useMemo(() => new THREE.CylinderGeometry(0.5, 0.5, 1, 16), []);
+  const boxGeo = _sharedBoxGeo;
+  const cylGeo = _sharedCylGeo;
 
   return (
     <group name="Phase2_ModularDowntown">
@@ -144,7 +147,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`curtain_${batches.curtainGlassBodies.length}`}
           ref={curtainRef}
           args={[boxGeo, materials.curtainGlass, batches.curtainGlassBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -154,7 +157,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`corporate_${batches.corporateGlassBodies.length}`}
           ref={corporateRef}
           args={[boxGeo, materials.corporateGlass, batches.corporateGlassBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -164,7 +167,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`brick_${batches.urbanBrickBodies.length}`}
           ref={brickRef}
           args={[boxGeo, materials.urbanBrick, batches.urbanBrickBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -174,7 +177,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`concrete_${batches.precastConcreteBodies.length}`}
           ref={concreteRef}
           args={[boxGeo, materials.precastConcrete, batches.precastConcreteBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -184,7 +187,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`fluted_${batches.flutedStoneBodies.length}`}
           ref={flutedRef}
           args={[boxGeo, materials.flutedStone, batches.flutedStoneBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -194,7 +197,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`residential_${batches.residentialApartmentBodies.length}`}
           ref={residentialRef}
           args={[boxGeo, materials.residentialApartment, batches.residentialApartmentBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -204,7 +207,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`storefront_${batches.storefrontBases.length}`}
           ref={storefrontRef}
           args={[boxGeo, materials.storefront, batches.storefrontBases.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -216,7 +219,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`winFrame_${batches.windowFrames.length}`}
           ref={winFrameRef}
           args={[boxGeo, materials.windowFrameDark, batches.windowFrames.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -225,7 +228,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`winPane_${batches.windowPanes.length}`}
           ref={winPaneRef}
           args={[boxGeo, materials.windowGlassReflective, batches.windowPanes.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.windowSills.length > 0 && (
@@ -233,7 +236,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`winSill_${batches.windowSills.length}`}
           ref={winSillRef}
           args={[boxGeo, materials.stoneSill, batches.windowSills.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -242,7 +245,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`winLintel_${batches.windowLintels.length}`}
           ref={winLintelRef}
           args={[boxGeo, materials.stoneSill, batches.windowLintels.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -253,7 +256,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`mullion_${batches.verticalMullions.length}`}
           ref={mullionRef}
           args={[boxGeo, materials.structuralMetal, batches.verticalMullions.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.brickPilasters.length > 0 && (
@@ -261,7 +264,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`pilaster_${batches.brickPilasters.length}`}
           ref={pilasterRef}
           args={[boxGeo, materials.urbanBrick, batches.brickPilasters.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -270,7 +273,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`belt_${batches.horizontalBeltCourses.length}`}
           ref={beltRef}
           args={[boxGeo, materials.stoneSill, batches.horizontalBeltCourses.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -279,7 +282,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`cornice_${batches.corniceMoldings.length}`}
           ref={corniceRef}
           args={[boxGeo, materials.corniceMolding, batches.corniceMoldings.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -290,7 +293,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`canopy_${batches.entranceCanopies.length}`}
           ref={canopyRef}
           args={[boxGeo, materials.structuralMetal, batches.entranceCanopies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
         />
       )}
@@ -299,7 +302,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`column_${batches.entranceColumns.length}`}
           ref={columnRef}
           args={[cylGeo, materials.structuralMetal, batches.entranceColumns.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -308,7 +311,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`tieRod_${batches.canopyTieRods.length}`}
           ref={tieRodRef}
           args={[cylGeo, materials.structuralMetal, batches.canopyTieRods.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.awningsNavy.length > 0 && (
@@ -316,7 +319,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`awningNavy_${batches.awningsNavy.length}`}
           ref={awningNavyRef}
           args={[boxGeo, materials.awningNavy, batches.awningsNavy.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.awningsBurgundy.length > 0 && (
@@ -324,7 +327,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`awningBurgundy_${batches.awningsBurgundy.length}`}
           ref={awningBurgundyRef}
           args={[boxGeo, materials.awningBurgundy, batches.awningsBurgundy.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.awningsGreen.length > 0 && (
@@ -332,7 +335,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`awningGreen_${batches.awningsGreen.length}`}
           ref={awningGreenRef}
           args={[boxGeo, materials.awningGreen, batches.awningsGreen.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.stoopSteps.length > 0 && (
@@ -340,7 +343,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`stoopStep_${batches.stoopSteps.length}`}
           ref={stoopRef}
           args={[boxGeo, materials.flutedStone, batches.stoopSteps.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -349,7 +352,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`stoopBalustrade_${batches.stoopBalustrades.length}`}
           ref={stoopBalustradeRef}
           args={[boxGeo, materials.flutedStone, batches.stoopBalustrades.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -358,7 +361,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`portal_${batches.recessedDoorways.length}`}
           ref={portalRef}
           args={[boxGeo, materials.castIronBlack, batches.recessedDoorways.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -369,7 +372,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`balcSlab_${batches.balconySlabs.length}`}
           ref={balcSlabRef}
           args={[boxGeo, materials.precastConcrete, batches.balconySlabs.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -378,7 +381,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`balcRail_${batches.balconyRailings.length}`}
           ref={balcRailRef}
           args={[boxGeo, materials.balconyRailing, batches.balconyRailings.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.balconyBrackets.length > 0 && (
@@ -386,7 +389,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`balcBracket_${batches.balconyBrackets.length}`}
           ref={balcBracketRef}
           args={[boxGeo, materials.structuralMetal, batches.balconyBrackets.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
 
@@ -396,7 +399,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`parapet_${batches.roofParapets.length}`}
           ref={parapetRef}
           args={[boxGeo, materials.corniceMolding, batches.roofParapets.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           receiveShadow
         />
       )}
@@ -405,7 +408,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`penthouse_${batches.rooftopPenthouses.length}`}
           ref={penthouseRef}
           args={[boxGeo, materials.rooftopEquipment, batches.rooftopPenthouses.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -415,7 +418,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`waterTank_${batches.waterTanks.length}`}
           ref={tankRef}
           args={[cylGeo, materials.waterTowerWood, batches.waterTanks.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
         />
       )}
@@ -424,7 +427,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`tankTruss_${batches.waterTankTrusses.length}`}
           ref={tankTrussRef}
           args={[boxGeo, materials.structuralMetal, batches.waterTankTrusses.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.hvacChillerBodies.length > 0 && (
@@ -432,7 +435,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`chiller_${batches.hvacChillerBodies.length}`}
           ref={chillerRef}
           args={[boxGeo, materials.hvacChillerBody, batches.hvacChillerBodies.length]}
-          frustumCulled={false}
+          frustumCulled={true}
           castShadow
           receiveShadow
         />
@@ -442,7 +445,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`fanGrill_${batches.hvacFanGrills.length}`}
           ref={fanGrillRef}
           args={[cylGeo, materials.hvacFanGrill, batches.hvacFanGrills.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.antennaMasts.length > 0 && (
@@ -450,7 +453,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`antenna_${batches.antennaMasts.length}`}
           ref={antennaRef}
           args={[boxGeo, materials.structuralMetal, batches.antennaMasts.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
 
@@ -460,7 +463,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`louver_${batches.parkingLouvers.length}`}
           ref={louverRef}
           args={[boxGeo, materials.parkingLouver, batches.parkingLouvers.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
       {batches.parkingClearanceBars.length > 0 && (
@@ -468,7 +471,7 @@ export const ModularBuildingRenderer: React.FC<ModularBuildingRendererProps> = (
           key={`clearance_${batches.parkingClearanceBars.length}`}
           ref={clearanceRef}
           args={[boxGeo, materials.trafficSignalYellow, batches.parkingClearanceBars.length]}
-          frustumCulled={false}
+          frustumCulled={true}
         />
       )}
     </group>
