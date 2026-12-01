@@ -4,6 +4,10 @@ import React from 'react';
 import { X, ArrowLeft, Code2, Smartphone, Server, Cpu } from 'lucide-react';
 import { SKILLS_TOWER_METADATA } from './skillsMetadata';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
+import { FrontendLabOverlay } from './FrontendLabOverlay';
+import { MobileLabOverlay } from './MobileLabOverlay';
+import { BackendLabOverlay } from './BackendLabOverlay';
+import { AILabOverlay } from './AILabOverlay';
 
 export const SkillsDetailOverlay: React.FC = () => {
   const activeBuilding = useWorldStore((s) => s.activeInteriorBuilding);
@@ -12,6 +16,19 @@ export const SkillsDetailOverlay: React.FC = () => {
 
   if (activeBuilding !== 'skills' || hqInteriorPhase !== 'inside' || !expandedId) {
     return null;
+  }
+
+  if (expandedId === 'skills:frontend') {
+    return <FrontendLabOverlay />;
+  }
+  if (expandedId === 'skills:mobile') {
+    return <MobileLabOverlay />;
+  }
+  if (expandedId === 'skills:backend') {
+    return <BackendLabOverlay />;
+  }
+  if (expandedId === 'skills:ai') {
+    return <AILabOverlay />;
   }
 
   const close = () => worldStore.getState().setHqExpandedPanel(null);

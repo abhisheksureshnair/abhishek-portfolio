@@ -4,6 +4,10 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { worldStore, useWorldStore } from '../../stores/worldStore';
+import { SkillsFrontendLab3D } from './SkillsFrontendLab3D';
+import { SkillsMobileLab3D } from './SkillsMobileLab3D';
+import { SkillsBackendLab3D } from './SkillsBackendLab3D';
+import { SkillsAILab3D } from './SkillsAILab3D';
 
 export type SkillsZoneId =
   | 'skills:frontend'
@@ -136,11 +140,6 @@ export const SkillsExhibitionZones: React.FC = () => {
     []
   );
 
-  const frontendStackRef = useRef<THREE.Group>(null);
-  const packetARef = useRef<THREE.Mesh>(null);
-  const packetBRef = useRef<THREE.Mesh>(null);
-  const aiCoreRef = useRef<THREE.Mesh>(null);
-  const aiOrbitRef = useRef<THREE.Group>(null);
   const highlightedRef = useRef<string | null>(null);
   const elapsedRef = useRef<number>(0);
 
@@ -206,8 +205,6 @@ export const SkillsExhibitionZones: React.FC = () => {
         'Applied experiments & ongoing learning',
         '#a78bfa'
       ),
-      phoneRN: makePhoneScreenTex('React Native', 'SafeNet • BLE', '#10b981'),
-      phoneFlutter: makePhoneScreenTex('Flutter', 'TraqInn VTS', '#38bdf8'),
     };
   }, []);
 
@@ -230,6 +227,9 @@ export const SkillsExhibitionZones: React.FC = () => {
         return;
       }
       if (highlightedRef.current) {
+        if (typeof document !== 'undefined' && document.pointerLockElement) {
+          document.exitPointerLock();
+        }
         worldStore.getState().setHqExpandedPanel(highlightedRef.current);
       }
     };
@@ -278,24 +278,6 @@ export const SkillsExhibitionZones: React.FC = () => {
         worldStore.getState().setHqHighlightedPanel(bestId);
       }
     }
-
-    if (!prefersReducedMotion) {
-      if (frontendStackRef.current) {
-        frontendStackRef.current.position.y =
-          1.25 + Math.sin(elapsedRef.current * 1.5) * 0.03;
-      }
-      if (packetARef.current && packetBRef.current) {
-        const t = (elapsedRef.current * 0.7) % 1;
-        packetARef.current.position.x = THREE.MathUtils.lerp(-0.45, 0.45, t);
-        packetBRef.current.position.x = THREE.MathUtils.lerp(0.45, -0.45, t);
-      }
-      if (aiCoreRef.current) {
-        aiCoreRef.current.rotation.y += dt * 0.65;
-      }
-      if (aiOrbitRef.current) {
-        aiOrbitRef.current.rotation.y -= dt * 0.45;
-      }
-    }
   });
 
   const handleSelect = (id: SkillsZoneId, e: any) => {
@@ -327,18 +309,8 @@ export const SkillsExhibitionZones: React.FC = () => {
         <mesh position={[0, 0.96, 0.72]} rotation={[-0.42, 0, 0]} geometry={_plaqueGeo}>
           <meshBasicMaterial map={textures.frontend} />
         </mesh>
-        {/* Layered Component-Tree UI Sculpture */}
-        <group ref={frontendStackRef} position={[0, 1.25, 0]}>
-          <mesh position={[0, 0, -0.14]} material={mats.uiLayer}>
-            <boxGeometry args={[0.72, 0.44, 0.03]} />
-          </mesh>
-          <mesh position={[-0.14, 0.08, 0]} material={mats.cyanGlow}>
-            <boxGeometry args={[0.32, 0.2, 0.025]} />
-          </mesh>
-          <mesh position={[0.16, -0.06, 0.1]} material={mats.emeraldGlow}>
-            <boxGeometry args={[0.28, 0.18, 0.025]} />
-          </mesh>
-        </group>
+        {/* 3D Interactive Frontend Engineering Lab Installation */}
+        <SkillsFrontendLab3D />
       </group>
 
       {/* 2. MOBILE DEVELOPMENT ZONE (SW: [-4.2, 0.255, 4.4]) */}
@@ -358,21 +330,8 @@ export const SkillsExhibitionZones: React.FC = () => {
         <mesh position={[0, 0.96, 0.72]} rotation={[-0.42, 0, 0]} geometry={_plaqueGeo}>
           <meshBasicMaterial map={textures.mobile} />
         </mesh>
-        {/* Dual Interactive 3D Smartphone Exhibits */}
-        {[
-          { x: -0.26, tex: textures.phoneRN },
-          { x: 0.26, tex: textures.phoneFlutter },
-        ].map((phone) => (
-          <group key={phone.x} position={[phone.x, 1.22, 0]} rotation={[-0.18, 0, 0]}>
-            <mesh material={mats.obsidian}>
-              <boxGeometry args={[0.28, 0.56, 0.03]} />
-            </mesh>
-            <mesh position={[0, 0, 0.018]}>
-              <planeGeometry args={[0.24, 0.5]} />
-              <meshBasicMaterial map={phone.tex} />
-            </mesh>
-          </group>
-        ))}
+        {/* 3D Interactive Mobile Development Lab */}
+        <SkillsMobileLab3D />
       </group>
 
       {/* 3. BACKEND & REAL-TIME SYSTEMS ZONE (NE: [3.2, 0.255, -4.6]) */}
@@ -392,23 +351,8 @@ export const SkillsExhibitionZones: React.FC = () => {
         <mesh position={[0, 0.96, 0.72]} rotation={[-0.42, 0, 0]} geometry={_plaqueGeo}>
           <meshBasicMaterial map={textures.backend} />
         </mesh>
-        {/* Client <-> Server <-> Data Animated Architecture */}
-        <group position={[0, 1.22, 0]}>
-          <mesh position={[-0.45, 0, 0]} material={mats.cyanGlow}>
-            <boxGeometry args={[0.18, 0.28, 0.18]} />
-          </mesh>
-          <mesh position={[0, 0.12, 0]} material={mats.emeraldGlow}>
-            <cylinderGeometry args={[0.14, 0.14, 0.36, 16]} />
-          </mesh>
-          <mesh position={[0.45, 0, 0]} material={mats.amberGlow}>
-            <cylinderGeometry args={[0.12, 0.12, 0.28, 16]} />
-          </mesh>
-          <mesh position={[0, 0.02, 0]} material={mats.bronze}>
-            <boxGeometry args={[0.9, 0.025, 0.025]} />
-          </mesh>
-          <mesh ref={packetARef} position={[0, 0.06, 0]} geometry={_packetGeo} material={mats.cyanGlow} />
-          <mesh ref={packetBRef} position={[0, -0.02, 0]} geometry={_packetGeo} material={mats.amberGlow} />
-        </group>
+        {/* 3D Backend & Real-Time Systems Infrastructure Lab */}
+        <SkillsBackendLab3D />
       </group>
 
       {/* 4. PYTHON & AI ZONE (SE: [3.2, 0.255, 4.6]) */}
@@ -428,21 +372,8 @@ export const SkillsExhibitionZones: React.FC = () => {
         <mesh position={[0, 0.96, 0.72]} rotation={[-0.42, 0, 0]} geometry={_plaqueGeo}>
           <meshBasicMaterial map={textures.ai} />
         </mesh>
-        {/* Neural AI Core + Orbiting Nodes */}
-        <mesh ref={aiCoreRef} position={[0, 1.32, 0]} geometry={_coreGeo} material={mats.cyanGlow} />
-        <group ref={aiOrbitRef} position={[0, 1.32, 0]}>
-          {[0, 1, 2].map((idx) => {
-            const a = (idx * Math.PI * 2) / 3;
-            return (
-              <mesh
-                key={`ai-node-${idx}`}
-                position={[Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36]}
-                geometry={_packetGeo}
-                material={mats.emeraldGlow}
-              />
-            );
-          })}
-        </group>
+        {/* 3D Python & AI Research Lab Sculpture */}
+        <SkillsAILab3D />
       </group>
     </group>
   );
