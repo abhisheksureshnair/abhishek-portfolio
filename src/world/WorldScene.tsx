@@ -24,6 +24,7 @@ import { AvatarMobileControls } from './avatar/AvatarMobileControls';
 import { PointerLockOverlay } from './avatar/PointerLockOverlay';
 import { HQ_SPATIAL_PANEL_SLOTS } from './buildings/hq/HQSpatialMounts';
 import { HQExhibitDetailOverlay } from './buildings/hq/HQExhibitDetailOverlay';
+import { CityMinimapHUD } from './navigation/CityMinimapHUD';
 import { SKILLS_EXHIBITION_ZONES } from './buildings/skills/SkillsExhibitionZones';
 import { SkillsDetailOverlay } from './buildings/skills/SkillsDetailOverlay';
 
@@ -1106,8 +1107,9 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       </div>
       )}
 
-      {/* 4. Real-Time Performance Monitor Overlay */}
+      {/* 4. Real-Time Performance Monitor Overlay & GTA-Style Minimap */}
       <PerformanceMonitorHUD />
+      <CityMinimapHUD />
 
       {/* 5. Interactive Portfolio District Modal Overlays */}
       <HeroBuildingOverlay
@@ -1236,7 +1238,9 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
               </span>
             ) : hqHighlightedPanel ? (
               <span className="font-bold text-cyan-300">
-                Press [E] to Inspect
+                {hqHighlightedPanel === 'skills:mobile'
+                  ? 'Press E to Explore Mobile App'
+                  : 'Press [E] to Inspect'}
               </span>
             ) : (
               <>

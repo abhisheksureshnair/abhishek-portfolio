@@ -267,11 +267,12 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
 
       // [E] Key: Interact with nearby portfolio landmark, HQ spatial panel, or HQ exit doorway
       if (e.key.toLowerCase() === 'e' || e.code === 'KeyE') {
-        const { isInteracting, isAvatarControlsEnabled, hqInteriorPhase, hqNearExit } =
+        const { isInteracting, isAvatarControlsEnabled, hqInteriorPhase, hqNearExit, hqExpandedPanel } =
           worldStore.getState();
         if (isInteracting || !isAvatarControlsEnabled) return;
 
         if (hqInteriorPhase === 'inside') {
+          if (hqExpandedPanel !== null) return;
           if (hqNearExit) {
             startHQExit();
           } else {
@@ -340,9 +341,9 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     if (typeof document !== 'undefined' && document.hidden) return;
     const dt = Math.min(delta, 0.05);
 
-    // If a portfolio dashboard/modal is open or initial camera intro is still settling, freeze avatar locomotion
-    const { isInteracting, isAvatarControlsEnabled, hqInteriorPhase } = worldStore.getState();
-    if (isInteracting || !isAvatarControlsEnabled) {
+    // If a portfolio dashboard/modal or interior interactive lab is open, freeze avatar locomotion
+    const { isInteracting, isAvatarControlsEnabled, hqInteriorPhase, hqExpandedPanel } = worldStore.getState();
+    if (isInteracting || !isAvatarControlsEnabled || hqExpandedPanel !== null) {
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -671,6 +672,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
 
     if (typeof window !== 'undefined') {
       (window as any).__avatarPos = posRef.current;
+      (window as any).__avatarQuat = quatRef.current;
       (window as any).__avatarVelocity = velocityRef.current;
       (window as any).__avatarSpeed = curSpeed;
     }
