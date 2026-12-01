@@ -70,8 +70,8 @@ export const PointerLockOverlay: React.FC = () => {
             <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400" />
           </div>
 
-          {/* Escape Prompt in Top Bar */}
-          <div className="fixed top-20 right-6 z-30 pointer-events-none select-none opacity-60 hover:opacity-100 transition-opacity">
+          {/* Escape Prompt in Top-Left Safe Area (clear of top-right minimap) */}
+          <div className="fixed top-16 left-4 z-30 pointer-events-none select-none opacity-65 hover:opacity-100 transition-opacity">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-950/70 backdrop-blur-md border border-zinc-800 text-[11px] font-mono text-zinc-400">
               <kbd className="bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded text-[10px] border border-zinc-700">ESC</kbd>
               <span>Unlock Cursor</span>

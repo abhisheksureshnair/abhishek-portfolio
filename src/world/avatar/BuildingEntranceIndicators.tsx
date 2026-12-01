@@ -3,7 +3,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { LANDMARK_PORTALS } from './pedestrianNavigator';
+import { BUILDING_ENTRANCE_REGISTRY } from '../buildings/entranceRegistry';
 
 // Generate lightweight glowing entrance portal ring texture
 function getEntrancePortalTexture(): THREE.CanvasTexture {
@@ -74,30 +74,38 @@ export const BuildingEntranceIndicators: React.FC = () => {
 
   return (
     <group name="building-entrance-indicators">
-      {LANDMARK_PORTALS.map((portal, idx) => (
-        <group key={portal.id} position={[portal.portalX, 0.025, portal.portalZ]}>
-          {/* Subtle Ground-level Glowing Interaction Decal Ring */}
-          <mesh geometry={_decalPlaneGeo} rotation={[-Math.PI / 2, 0, 0]}>
-            <meshBasicMaterial
-              ref={(el) => {
-                if (el) materialsRef.current[idx] = el;
-              }}
-              map={portalTex}
-              transparent
-              opacity={0.65}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-            />
-          </mesh>
+      {BUILDING_ENTRANCE_REGISTRY.filter((e) => e.isEnterable).map((entrance, idx) => {
+        const [ax, ay, az] = entrance.entranceApproachPosition;
+        const yaw = Math.atan2(entrance.outwardNormal[0], entrance.outwardNormal[1]);
+        return (
+          <group
+            key={entrance.id}
+            position={[ax, ay + 0.015, az]}
+            rotation={[0, yaw, 0]}
+          >
+            {/* Subtle Ground-level Glowing Interaction Decal Ring */}
+            <mesh geometry={_decalPlaneGeo} rotation={[-Math.PI / 2, 0, 0]}>
+              <meshBasicMaterial
+                ref={(el) => {
+                  if (el) materialsRef.current[idx] = el;
+                }}
+                map={portalTex}
+                transparent
+                opacity={0.65}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
+            </mesh>
 
-          {/* Dual Sleek Architectural Entrance Beacon Accents (Shared Meshes) */}
-          <mesh geometry={_beaconPillarGeo} material={_beaconPillarMat} position={[-1.1, 0.35, 0]} />
-          <mesh geometry={_beaconCapGeo} material={_beaconCapMat} position={[-1.1, 0.72, 0]} />
+            {/* Dual Sleek Architectural Entrance Beacon Accents (Shared Meshes) */}
+            <mesh geometry={_beaconPillarGeo} material={_beaconPillarMat} position={[-1.1, 0.35, 0]} />
+            <mesh geometry={_beaconCapGeo} material={_beaconCapMat} position={[-1.1, 0.72, 0]} />
 
-          <mesh geometry={_beaconPillarGeo} material={_beaconPillarMat} position={[1.1, 0.35, 0]} />
-          <mesh geometry={_beaconCapGeo} material={_beaconCapMat} position={[1.1, 0.72, 0]} />
-        </group>
-      ))}
+            <mesh geometry={_beaconPillarGeo} material={_beaconPillarMat} position={[1.1, 0.35, 0]} />
+            <mesh geometry={_beaconCapGeo} material={_beaconCapMat} position={[1.1, 0.72, 0]} />
+          </group>
+        );
+      })}
     </group>
   );
 };

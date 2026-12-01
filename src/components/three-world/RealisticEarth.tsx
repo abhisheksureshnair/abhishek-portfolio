@@ -145,8 +145,10 @@ export const RealisticEarth: React.FC<RealisticEarthProps> = ({
         varying vec3 vPosition;
 
         void main() {
-          vec3 normal = normalize(vNormal);
-          vec3 sunDir = normalize(uSunDirection);
+          float nLenSq = dot(vNormal, vNormal);
+          vec3 normal = nLenSq > 1e-6 ? vNormal * inversesqrt(nLenSq) : vec3(0.0, 1.0, 0.0);
+          float sLenSq = dot(uSunDirection, uSunDirection);
+          vec3 sunDir = sLenSq > 1e-6 ? uSunDirection * inversesqrt(sLenSq) : vec3(0.0, 0.0, 1.0);
 
           // Sunlight incidence factor: >0 is day, <0 is night
           float sunDot = dot(normal, sunDir);
@@ -167,7 +169,7 @@ export const RealisticEarth: React.FC<RealisticEarthProps> = ({
           vec3 halfSum = sunDir + viewDir;
           float halfLenSq = dot(halfSum, halfSum);
           vec3 halfDir = halfLenSq > 1e-6 ? halfSum * inversesqrt(halfLenSq) : normal;
-          float specAngle = max(0.0, dot(normal, halfDir));
+          float specAngle = max(1e-4, dot(normal, halfDir));
           float specular = pow(specAngle, 45.0) * specColor.r * 1.5;
 
           // Realistic atmospheric diffuse wrap

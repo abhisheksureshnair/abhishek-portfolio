@@ -28,7 +28,9 @@ import { PlayableAvatar } from './avatar/PlayableAvatar';
 import { ThirdPersonCamera } from './avatar/ThirdPersonCamera';
 import { BuildingEntranceIndicators } from './avatar/BuildingEntranceIndicators';
 import { PlayableBoundaryDebug } from './avatar/PlayableBoundaryDebug';
+import { avatarGameplayState } from './avatar/avatarGameplayState';
 import { NavigationDebugOverlay } from './navigation/NavigationDebugOverlay';
+import { NavigationRouteGuide3D } from './navigation/NavigationRouteGuide3D';
 import { PerformanceMetricsCollector } from './performance/PerformanceMonitor';
 
 interface WorldCanvasProps {
@@ -139,6 +141,20 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         gl.toneMappingExposure = 1.05;
         gl.shadowMap.enabled = true;
         gl.shadowMap.type = THREE.PCFShadowMap;
+
+        const canvasEl = gl.domElement;
+        canvasEl.addEventListener('webglcontextlost', (event) => {
+          event.preventDefault();
+          avatarGameplayState.webglContextLost = true;
+          avatarGameplayState.freezeDiagnosis = 'GL_CONTEXT_LOST';
+          console.warn('[WorldCanvas] WebGL context lost — waiting for browser restoration.');
+        });
+        canvasEl.addEventListener('webglcontextrestored', () => {
+          avatarGameplayState.webglContextLost = false;
+          avatarGameplayState.freezeDiagnosis = 'OK';
+          console.info('[WorldCanvas] WebGL context restored cleanly.');
+        });
+
         worldStore.getState().setIsSceneReady(true);
       }}
       className="w-full h-full block"
@@ -248,8 +264,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           <OrbitCamera />
         )}
 
-        {/* 7. Autonomous Vehicle & Pedestrian Navigation Debug Overlay */}
+        {/* 7. Autonomous Vehicle & Pedestrian Navigation Debug Overlay + Active 3D Waypoint Guide */}
         <NavigationDebugOverlay />
+        <NavigationRouteGuide3D />
 
         {/* 8. In-Canvas Performance Telemetry Collector */}
         <PerformanceMetricsCollector />

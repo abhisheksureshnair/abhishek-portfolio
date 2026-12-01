@@ -1,4 +1,5 @@
 import { CameraPreset } from '../stores/worldStore';
+import { BUILDING_ENTRANCE_MAP } from './entranceRegistry';
 
 export interface LandmarkSignageConfig {
   primaryText: string;
@@ -53,8 +54,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [0.0, 0.0],
     dimensions: [23.6, 23.6],
     height: 38.0,
-    entranceCoordinates: [0.0, 8.5],
-    facingDirection: 'south',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.hq.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.hq.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.hq.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'DEVELOPER HQ',
@@ -85,8 +89,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [40.0, -40.0],
     dimensions: [23.6, 23.6],
     height: 28.5,
-    entranceCoordinates: [40.0, -27.6],
-    facingDirection: 'south',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.innovation.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.innovation.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.innovation.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'INNOVATION CENTER',
@@ -117,8 +124,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [-40.0, 0.0],
     dimensions: [23.6, 23.6],
     height: 46.0,
-    entranceCoordinates: [-27.6, 0.0],
-    facingDirection: 'east',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.skills.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.skills.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.skills.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'SKILLS & TECHNOLOGY',
@@ -149,8 +159,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [40.0, 0.0],
     dimensions: [23.6, 23.6],
     height: 34.8,
-    entranceCoordinates: [28.0, 0.0],
-    facingDirection: 'west',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.career.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.career.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.career.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'CAREER & EXPERIENCE CENTER',
@@ -181,8 +194,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [0.0, -40.0],
     dimensions: [23.6, 23.6],
     height: 14.4,
-    entranceCoordinates: [0.0, -28.0],
-    facingDirection: 'south',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.about.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.about.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.about.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'ABOUT ME STUDIO',
@@ -213,8 +229,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [-40.0, 40.0],
     dimensions: [23.6, 23.6],
     height: 24.0,
-    entranceCoordinates: [-40.0, 28.0],
-    facingDirection: 'north',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.contact.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.contact.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.contact.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'CONTACT & COLLABORATION HUB',
@@ -245,8 +264,11 @@ export const CITY_LANDMARK_REGISTRY: Record<string, LandmarkMetadata> = {
     center: [0.0, 40.0],
     dimensions: [23.6, 23.6],
     height: 25.5,
-    entranceCoordinates: [0.0, 28.0],
-    facingDirection: 'north',
+    entranceCoordinates: [
+      BUILDING_ENTRANCE_MAP.ai.entranceWorldPosition[0],
+      BUILDING_ENTRANCE_MAP.ai.entranceWorldPosition[2],
+    ],
+    facingDirection: BUILDING_ENTRANCE_MAP.ai.facingDirection,
     isBuilt: true,
     signage: {
       primaryText: 'AI RESEARCH CENTER',

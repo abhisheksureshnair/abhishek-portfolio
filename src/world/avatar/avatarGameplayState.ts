@@ -26,6 +26,13 @@ export class AvatarGameplayState {
 
   // Collision Debug Telemetry (mutated in-place, zero GC)
   public isColliding: boolean = false;
+  public contactCount: number = 0;
+  public isGrounded: boolean = true;
+  public isSprinting: boolean = false;
+  public groundElevation: number = 0.22;
+  public posX: number = 0;
+  public posY: number = 0.22;
+  public posZ: number = 13.8;
   public lastColliderId: string | null = null;
   public lastContactX: number = 0;
   public lastContactZ: number = 0;
@@ -33,6 +40,21 @@ export class AvatarGameplayState {
   public lastNormalZ: number = 0;
   public lastMoveDirX: number = 0;
   public lastMoveDirZ: number = 0;
+
+  // Phase 3.7.9: Runtime Freeze & Timing Telemetry (zero GC, mutated in-place)
+  public desiredVx: number = 0;
+  public desiredVz: number = 0;
+  public actualVx: number = 0;
+  public actualVz: number = 0;
+  public posDeltaMag: number = 0;
+  public frameDeltaMs: number = 0;
+  public physicsDurationMs: number = 0;
+  public cameraDurationMs: number = 0;
+  public isPointerLocked: boolean = false;
+  public controlsEnabled: boolean = false;
+  public activeKeysSummary: string = 'none';
+  public webglContextLost: boolean = false;
+  public freezeDiagnosis: string = 'OK';
 
   /**
    * Initialize camera directly behind the avatar on spawn or mode reset.

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getCityRoadNetwork } from '../WorldConfig';
 import { getDistrictFreeRoamNavigator } from './districtFreeRoamNavigator';
+import { BUILDING_ENTRANCE_MAP } from '../buildings/entranceRegistry';
 import { worldStore } from '../stores/worldStore';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
@@ -37,6 +38,8 @@ const ACCEL_RATE = 12.0; // 12 m/s² acceleration
 const DECEL_RATE = 16.0; // 16 m/s² deceleration
 const ROTATION_SPEED = 10.0; // 10 rad/s smooth turn rate
 const CROSSFADE_DURATION = 0.2; // 0.2s smooth animation crossfade
+const FIXED_PHYSICS_DT = 1 / 120; // Deterministic 120Hz fixed simulation step
+const MAX_PHYSICS_SUBSTEPS = 12; // Cap catch-up substeps (~100ms max frame delta)
 
 export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   onInteractLandmark,
@@ -73,21 +76,29 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     } else if (avatarPosParam === 'perimeter_south') {
       return { x: 0.0, y: 0.22, z: 64.0, heading: 0 };
     } else if (avatarPosParam === 'innovation') {
-      return { x: 26.2, y: 0.22, z: -40.0, heading: Math.PI / 2 };
+      const s = BUILDING_ENTRANCE_MAP.innovation.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: Math.PI };
     } else if (avatarPosParam === 'interaction') {
-      return { x: 0.0, y: 0.22, z: 10.5, heading: Math.PI };
+      const a = BUILDING_ENTRANCE_MAP.hq.entranceApproachPosition;
+      return { x: a[0], y: a[1], z: a[2], heading: Math.PI };
     } else if (avatarPosParam === 'skills') {
-      return { x: -26.2, y: 0.22, z: 0.0, heading: -Math.PI / 2 };
+      const s = BUILDING_ENTRANCE_MAP.skills.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: -Math.PI / 2 };
     } else if (avatarPosParam === 'career') {
-      return { x: 26.2, y: 0.22, z: 0.0, heading: Math.PI / 2 };
+      const s = BUILDING_ENTRANCE_MAP.career.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: Math.PI / 2 };
     } else if (avatarPosParam === 'about') {
-      return { x: 0.0, y: 0.22, z: -26.2, heading: Math.PI };
+      const s = BUILDING_ENTRANCE_MAP.about.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: Math.PI };
     } else if (avatarPosParam === 'contact') {
-      return { x: -40.0, y: 0.22, z: 26.2, heading: 0 };
+      const s = BUILDING_ENTRANCE_MAP.contact.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: 0 };
     } else if (avatarPosParam === 'ai') {
-      return { x: 0.0, y: 0.22, z: 26.2, heading: 0 };
+      const s = BUILDING_ENTRANCE_MAP.ai.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: 0 };
     } else if (avatarPosParam === 'cloud') {
-      return { x: 40.0, y: 0.22, z: 24.5, heading: 0 };
+      const s = BUILDING_ENTRANCE_MAP.cloud.sidewalkNodePosition;
+      return { x: s[0], y: s[1], z: s[2], heading: 0 };
     }
     return navigator.getHQSpawn();
   }, [avatarPosParam, navigator]);
@@ -110,10 +121,25 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const hqExitCooldownUntilRef = useRef<number>(0);
   const stuckTimerRef = useRef<number>(0);
   const hasLoggedStuckRef = useRef<boolean>(false);
+  const lastSafePosRef = useRef<{ x: number; y: number; z: number }>({
+    x: spawnPoint.x,
+    y: spawnPoint.y,
+    z: spawnPoint.z,
+  });
+  const safeCheckTimerRef = useRef<number>(0);
+  const accumulatorRef = useRef<number>(0);
+  const hqSeqElapsedRef = useRef<number>(0);
 
   // Initialize camera gameplay state behind avatar at spawn
   useEffect(() => {
     avatarGameplayState.initializeSpawn(spawnPoint.heading);
+    avatarGameplayState.posX = spawnPoint.x;
+    avatarGameplayState.posY = spawnPoint.y;
+    avatarGameplayState.posZ = spawnPoint.z;
+    if (typeof window !== 'undefined') {
+      (window as any).__avatarPos = posRef.current;
+      (window as any).__avatarQuat = quatRef.current;
+    }
   }, [spawnPoint]);
 
   // Connect to external refs if supplied
@@ -213,6 +239,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
 
       const doorX = posRef.current.x >= 0 ? 2.5 : -2.5;
       hqSeqRef.current = { step: 0, doorX, doorWait: 0.38 };
+      hqSeqElapsedRef.current = 0;
+      accumulatorRef.current = 0;
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -223,9 +251,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     };
 
     const startSkillsEntry = () => {
-      const { hqInteriorPhase } = worldStore.getState();
-      if (hqInteriorPhase !== 'outside') return;
+      const { hqInteriorPhase, isInteracting, isAvatarControlsEnabled } = worldStore.getState();
+      if (hqInteriorPhase !== 'outside' || isInteracting || !isAvatarControlsEnabled) return;
       hqSeqRef.current = { step: 0, doorX: 0, doorWait: 0.38 };
+      hqSeqElapsedRef.current = 0;
+      accumulatorRef.current = 0;
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -240,6 +270,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (hqInteriorPhase !== 'inside') return;
       const doorX = posRef.current.x >= 0 ? 2.5 : -2.5;
       hqSeqRef.current = { step: 0, doorX, doorWait: 0.38 };
+      hqSeqElapsedRef.current = 0;
+      accumulatorRef.current = 0;
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -254,16 +286,26 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Disregard if user is typing in an input field or text area
+      const target = e.target as HTMLElement | null;
+      // Disregard if user is typing in an input, textarea, select, or editable element
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
       ) {
         return;
       }
 
-      keysPressedRef.current[e.key.toLowerCase()] = true;
-      keysPressedRef.current[e.code] = true;
+      if (e.key) keysPressedRef.current[e.key.toLowerCase()] = true;
+      if (e.code) keysPressedRef.current[e.code.toLowerCase()] = true;
+
+      // [Backspace] Key: Optional Stuck Recovery when avatar movement is trapped
+      if (e.key === 'Backspace' && worldStore.getState().stuckRecoveryAvailable) {
+        e.preventDefault();
+        recoverStuckAvatar();
+        return;
+      }
 
       // [E] Key: Interact with nearby portfolio landmark, HQ spatial panel, or HQ exit doorway
       if (e.key.toLowerCase() === 'e' || e.code === 'KeyE') {
@@ -292,6 +334,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           return;
         }
         if (prompt && onInteractLandmark) {
+          keysPressedRef.current = {};
           worldStore.getState().setIsInteracting(true);
           worldStore.getState().setSavedAvatarState({
             x: posRef.current.x,
@@ -305,50 +348,112 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      keysPressedRef.current[e.key.toLowerCase()] = false;
-      keysPressedRef.current[e.code] = false;
+      if (e.key) keysPressedRef.current[e.key.toLowerCase()] = false;
+      if (e.code) keysPressedRef.current[e.code.toLowerCase()] = false;
     };
 
     const handleBlur = () => {
       keysPressedRef.current = {};
+      accumulatorRef.current = 0;
     };
 
-    const handleFocus = () => {
-      keysPressedRef.current = {};
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        keysPressedRef.current = {};
+        accumulatorRef.current = 0;
+      }
+    };
+
+    const recoverStuckAvatar = () => {
+      if (worldStore.getState().hqInteriorPhase !== 'outside') return;
+      const safe = lastSafePosRef.current;
+      const depen = navigator.depenetratePosition(safe.x, safe.z);
+      posRef.current.set(depen.x, navigator.getGroundElevation(depen.x, depen.z), depen.z);
+      velocityRef.current.x = 0;
+      velocityRef.current.z = 0;
+      speedRef.current = 0;
+      stuckTimerRef.current = 0;
+      accumulatorRef.current = 0;
+      hasLoggedStuckRef.current = false;
+      worldStore.getState().setStuckRecoveryAvailable(false);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
-    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('hq-enter-trigger', startHQEntry);
     window.addEventListener('skills-enter-trigger', startSkillsEntry);
     window.addEventListener('hq-exit-trigger', startHQExit);
+    window.addEventListener('avatar-recover-stuck', recoverStuckAvatar);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
-      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('hq-enter-trigger', startHQEntry);
       window.removeEventListener('skills-enter-trigger', startSkillsEntry);
       window.removeEventListener('hq-exit-trigger', startHQExit);
+      window.removeEventListener('avatar-recover-stuck', recoverStuckAvatar);
     };
-  }, [onInteractLandmark]);
+  }, [onInteractLandmark, navigator]);
+
+  const lastConstraintRef = useRef<{
+    isBlocked: boolean;
+    contactCount: number;
+    colliderId: string | null;
+    contactX: number;
+    contactZ: number;
+    normalX: number;
+    normalZ: number;
+  }>({
+    isBlocked: false,
+    contactCount: 0,
+    colliderId: null,
+    contactX: 0,
+    contactZ: 0,
+    normalX: 0,
+    normalZ: 0,
+  });
 
   // Main Locomotion & Navigation Update Loop (Priority 1: runs first before camera follow)
   useFrame((_, delta) => {
     if (typeof document !== 'undefined' && document.hidden) return;
-    const dt = Math.min(delta, 0.05);
+    const physStart = performance.now();
+    const frameDeltaMs = delta * 1000;
+    const frameDt = Math.min(Math.max(delta, 0), 0.1);
+    const isPointerLocked = typeof document !== 'undefined' && Boolean(document.pointerLockElement);
 
     // If a portfolio dashboard/modal or interior interactive lab is open, freeze avatar locomotion
     const { isInteracting, isAvatarControlsEnabled, hqInteriorPhase, hqExpandedPanel } = worldStore.getState();
+    avatarGameplayState.frameDeltaMs = frameDeltaMs;
+    avatarGameplayState.isPointerLocked = isPointerLocked;
+    avatarGameplayState.controlsEnabled = isAvatarControlsEnabled;
+
     if (isInteracting || !isAvatarControlsEnabled || hqExpandedPanel !== null) {
+      keysPressedRef.current = {};
+      accumulatorRef.current = 0;
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
       avatarGameplayState.isMoving = false;
+      avatarGameplayState.isMovingForward = false;
       avatarGameplayState.currentSpeed = 0;
+      avatarGameplayState.desiredVx = 0;
+      avatarGameplayState.desiredVz = 0;
+      avatarGameplayState.actualVx = 0;
+      avatarGameplayState.actualVz = 0;
+      avatarGameplayState.posDeltaMag = 0;
+      avatarGameplayState.activeKeysSummary = 'none';
+      avatarGameplayState.physicsDurationMs = performance.now() - physStart;
+      avatarGameplayState.freezeDiagnosis = avatarGameplayState.webglContextLost
+        ? 'GL_CONTEXT_LOST'
+        : isInteracting
+          ? 'MODAL_INTERACTION'
+          : hqExpandedPanel !== null
+            ? 'HQ_PANEL_OPEN'
+            : 'CONTROLS_DISABLED';
 
       if (rootGroupRef.current) {
         rootGroupRef.current.position.set(posRef.current.x, posRef.current.y, posRef.current.z);
@@ -363,22 +468,26 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           activeActionNameRef.current = 'idle';
         }
       }
-      mixerRef.current?.update(dt);
+      mixerRef.current?.update(frameDt);
       return;
     }
 
     // Automated physical walk-in / walk-out sequence for Flagship Headquarters
     if (hqInteriorPhase === 'entering' || hqInteriorPhase === 'exiting') {
       const seq = hqSeqRef.current;
+      hqSeqElapsedRef.current += frameDt;
+      avatarGameplayState.activeKeysSummary = 'auto-transition';
+      avatarGameplayState.freezeDiagnosis = 'ENTERING_EXITING';
 
       // Wait briefly for glass doors to swing open before crossing doorway
-      if (seq.doorWait > 0) {
-        seq.doorWait = Math.max(0, seq.doorWait - dt);
+      if (seq.doorWait > 0 && hqSeqElapsedRef.current < 4.5) {
+        seq.doorWait = Math.max(0, seq.doorWait - frameDt);
         if (rootGroupRef.current) {
           rootGroupRef.current.position.set(posRef.current.x, posRef.current.y, posRef.current.z);
           rootGroupRef.current.quaternion.copy(quatRef.current);
         }
-        mixerRef.current?.update(dt);
+        avatarGameplayState.physicsDurationMs = performance.now() - physStart;
+        mixerRef.current?.update(frameDt);
         return;
       }
 
@@ -404,6 +513,10 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             [seq.doorX, 0.22, 10.6],
           ];
       const waypoints = hqInteriorPhase === 'entering' ? enterWaypoints : exitWaypoints;
+      const timedOut = hqSeqElapsedRef.current >= 4.5;
+      if (timedOut) {
+        seq.step = waypoints.length - 1;
+      }
       const target = waypoints[Math.min(seq.step, waypoints.length - 1)];
 
       const dx = target[0] - posRef.current.x;
@@ -411,21 +524,22 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       const dist = Math.hypot(dx, dz);
       const walkSpeed = 2.5;
 
-      if (dist > 0.12) {
-        const stepDist = Math.min(dist, walkSpeed * dt);
+      if (!timedOut && dist > 0.12) {
+        const stepDist = Math.min(dist, walkSpeed * frameDt);
         const nx = dx / dist;
         const nz = dz / dist;
         posRef.current.x += nx * stepDist;
         posRef.current.z += nz * stepDist;
-        posRef.current.y += (target[1] - posRef.current.y) * Math.min(1, dt * 8.0);
+        posRef.current.y += (target[1] - posRef.current.y) * Math.min(1, frameDt * 8.0);
 
         const heading = Math.atan2(nx, nz);
         _targetQuat.setFromAxisAngle(_upAxis, heading);
-        quatRef.current.rotateTowards(_targetQuat, ROTATION_SPEED * dt);
+        quatRef.current.rotateTowards(_targetQuat, ROTATION_SPEED * frameDt);
 
         avatarGameplayState.isMoving = true;
         avatarGameplayState.isMovingForward = true;
         avatarGameplayState.currentSpeed = walkSpeed;
+        avatarGameplayState.posDeltaMag = stepDist;
 
         if (activeActionNameRef.current !== 'walk') {
           const curAct = actionsRef.current[activeActionNameRef.current];
@@ -452,6 +566,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           } else {
             worldStore.getState().setHqDoorsOpen(false);
           }
+          hqSeqElapsedRef.current = 0;
           worldStore.getState().setHqInteriorPhase('inside');
         } else {
           // Arrived outside doorway: restore normal city exploration with re-entry cooldown
@@ -464,6 +579,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           worldStore.getState().setHqDoorsOpen(false);
           worldStore.getState().setSkillsDoorsOpen(false);
           worldStore.getState().setActiveInteriorBuilding(null);
+          hqSeqElapsedRef.current = 0;
           worldStore.getState().setHqInteriorPhase('outside');
         }
       }
@@ -472,7 +588,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         rootGroupRef.current.position.set(posRef.current.x, posRef.current.y, posRef.current.z);
         rootGroupRef.current.quaternion.copy(quatRef.current);
       }
-      mixerRef.current?.update(dt);
+      avatarGameplayState.physicsDurationMs = performance.now() - physStart;
+      mixerRef.current?.update(frameDt);
       return;
     }
 
@@ -484,17 +601,25 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     let inputForward = 0;
     let inputStrafe = 0;
 
-    if (keys['w'] || keys['arrowup'] || keys['keyw']) inputForward += 1;
-    if (keys['s'] || keys['arrowdown'] || keys['keys']) inputForward -= 1;
-    if (keys['d'] || keys['arrowright'] || keys['keyd']) inputStrafe += 1;
-    if (keys['a'] || keys['arrowleft'] || keys['keya']) inputStrafe -= 1;
+    const wDown = Boolean(keys['w'] || keys['arrowup'] || keys['keyw']);
+    const sDown = Boolean(keys['s'] || keys['arrowdown'] || keys['keys']);
+    const dDown = Boolean(keys['d'] || keys['arrowright'] || keys['keyd']);
+    const aDown = Boolean(keys['a'] || keys['arrowleft'] || keys['keya']);
 
-    const isRunning = keys['shift'] || keys['shiftleft'] || keys['shiftright'];
+    if (wDown) inputForward += 1;
+    if (sDown) inputForward -= 1;
+    if (dDown) inputStrafe += 1;
+    if (aDown) inputStrafe -= 1;
+
+    const isRunning = Boolean(keys['shift'] || keys['shiftleft'] || keys['shiftright']);
     const targetMaxSpeed = isRunning ? SPRINT_SPEED : WALK_SPEED;
 
-    // 1. Authoritative Camera-Relative Direction (Phase 3.0.6 Section 3):
-    // Uses camera.getWorldDirection(cameraForward), horizontal projection (y=0, normalized).
-    // For W input, moves along cameraForward (positive dot product).
+    avatarGameplayState.activeKeysSummary =
+      !wDown && !sDown && !aDown && !dDown && !isRunning
+        ? 'none'
+        : `${wDown ? 'W' : ''}${aDown ? 'A' : ''}${sDown ? 'S' : ''}${dDown ? 'D' : ''}${isRunning ? '+SH' : ''}`;
+
+    // 1. Authoritative Camera-Relative Direction (Phase 3.0.6 Section 3)
     camera.getWorldDirection(_camFwd);
     _camFwd.y = 0;
     if (_camFwd.lengthSq() > 0.0001) {
@@ -508,108 +633,185 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     _moveVec.addScaledVector(_camFwd, inputForward);
     _moveVec.addScaledVector(_camRgt, inputStrafe);
 
-    // Normalize diagonal movement vector so diagonal travel is never faster than orthogonal
     if (_moveVec.lengthSq() > 0.001) {
       _moveVec.normalize();
     }
 
     const hasInput = _moveVec.lengthSq() > 0.001;
-
-    // 2. Realistic Movement Physics (12 m/s² accel, 16 m/s² decel per Phase 3.0.5 spec)
     const targetVx = hasInput ? _moveVec.x * targetMaxSpeed : 0;
     const targetVz = hasInput ? _moveVec.z * targetMaxSpeed : 0;
     const rate = hasInput ? ACCEL_RATE : DECEL_RATE;
 
-    const diffX = targetVx - velocityRef.current.x;
-    const diffZ = targetVz - velocityRef.current.z;
-    const diffDist = Math.hypot(diffX, diffZ);
-    const maxDeltaV = rate * dt;
+    // 2. Fixed-Timestep Simulation Accumulator (120Hz physics steps for 20/30/60 FPS parity)
+    accumulatorRef.current = Math.min(
+      accumulatorRef.current + frameDt,
+      FIXED_PHYSICS_DT * MAX_PHYSICS_SUBSTEPS
+    );
 
-    if (diffDist <= maxDeltaV) {
-      velocityRef.current.x = targetVx;
-      velocityRef.current.z = targetVz;
-    } else {
-      velocityRef.current.x += (diffX / diffDist) * maxDeltaV;
-      velocityRef.current.z += (diffZ / diffDist) * maxDeltaV;
-    }
+    const frameStartX = posRef.current.x;
+    const frameStartZ = posRef.current.z;
+    let simTime = 0;
+    let substeps = 0;
+    let groundY = posRef.current.y;
+    const isSkillsInterior =
+      hqInteriorPhase === 'inside' && worldStore.getState().activeInteriorBuilding === 'skills';
 
-    const curSpeed = Math.hypot(velocityRef.current.x, velocityRef.current.z);
-    speedRef.current = curSpeed;
-    const isMoving = curSpeed > 0.15;
+    while (accumulatorRef.current >= FIXED_PHYSICS_DT && substeps < MAX_PHYSICS_SUBSTEPS) {
+      accumulatorRef.current -= FIXED_PHYSICS_DT;
+      substeps += 1;
+      simTime += FIXED_PHYSICS_DT;
 
-    // Publish locomotion telemetry to shared authoritative state
-    avatarGameplayState.isMoving = isMoving;
-    avatarGameplayState.isMovingForward = hasInput && inputForward > 0;
-    avatarGameplayState.currentSpeed = curSpeed;
+      const diffX = targetVx - velocityRef.current.x;
+      const diffZ = targetVz - velocityRef.current.z;
+      const diffDist = Math.hypot(diffX, diffZ);
+      const maxDeltaV = rate * FIXED_PHYSICS_DT;
 
-    // 3. Smooth Shortest-Angle Character Rotation (10 rad/s via rotateTowards)
-    // When moving: character turns smoothly to face travel direction
-    // When stationary: character maintains its exact facing direction without any drift
-    if (isMoving) {
-      const heading = Math.atan2(velocityRef.current.x, velocityRef.current.z);
-      _targetQuat.setFromAxisAngle(_upAxis, heading);
-      quatRef.current.rotateTowards(_targetQuat, ROTATION_SPEED * dt);
-    }
+      if (diffDist <= maxDeltaV) {
+        velocityRef.current.x = targetVx;
+        velocityRef.current.z = targetVz;
+      } else {
+        velocityRef.current.x += (diffX / diffDist) * maxDeltaV;
+        velocityRef.current.z += (diffZ / diffDist) * maxDeltaV;
+      }
 
-    // 4. Collision & Surface Elevation (HQ Interior vs Central 3x3 District)
-    const prevX = posRef.current.x;
-    const prevZ = posRef.current.z;
-    let constraintResult;
+      const subPrevX = posRef.current.x;
+      const subPrevZ = posRef.current.z;
+      const subDesiredVx = velocityRef.current.x;
+      const subDesiredVz = velocityRef.current.z;
+      const subPreSpeed = Math.hypot(subDesiredVx, subDesiredVz);
 
-    if (hqInteriorPhase === 'inside') {
-      const isSkills = worldStore.getState().activeInteriorBuilding === 'skills';
-      if (isSkills) {
-        constraintResult = navigator.constrainSkillsInteriorMovement(
-          prevX,
-          prevZ,
-          velocityRef.current.x,
-          velocityRef.current.z,
-          dt
-        );
-        posRef.current.x = constraintResult.x;
-        posRef.current.z = constraintResult.z;
-        posRef.current.y = 0.255;
+      let constraintResult;
+      if (hqInteriorPhase === 'inside') {
+        if (isSkillsInterior) {
+          constraintResult = navigator.constrainSkillsInteriorMovement(
+            subPrevX,
+            subPrevZ,
+            subDesiredVx,
+            subDesiredVz,
+            FIXED_PHYSICS_DT
+          );
+          posRef.current.x = constraintResult.x;
+          posRef.current.z = constraintResult.z;
+          posRef.current.y = 0.255;
+          groundY = 0.255;
 
-        const nearExit = posRef.current.x >= -33.4 && Math.abs(posRef.current.z) <= 1.6;
-        if (worldStore.getState().hqNearExit !== nearExit) {
-          worldStore.getState().setHqNearExit(nearExit);
+          const nearExit = posRef.current.x >= -33.4 && Math.abs(posRef.current.z) <= 1.6;
+          if (worldStore.getState().hqNearExit !== nearExit) {
+            worldStore.getState().setHqNearExit(nearExit);
+          }
+        } else {
+          constraintResult = navigator.constrainHQInteriorMovement(
+            subPrevX,
+            subPrevZ,
+            subDesiredVx,
+            subDesiredVz,
+            FIXED_PHYSICS_DT
+          );
+          posRef.current.x = constraintResult.x;
+          posRef.current.z = constraintResult.z;
+          const targetFloorY = navigator.getHQInteriorFloorY(posRef.current.x, posRef.current.z);
+          posRef.current.y += (targetFloorY - posRef.current.y) * Math.min(1, FIXED_PHYSICS_DT * 12.0);
+          groundY = targetFloorY;
+
+          const nearExit =
+            posRef.current.z >= 6.4 &&
+            (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
+          if (worldStore.getState().hqNearExit !== nearExit) {
+            worldStore.getState().setHqNearExit(nearExit);
+          }
         }
       } else {
-        constraintResult = navigator.constrainHQInteriorMovement(
-          prevX,
-          prevZ,
-          velocityRef.current.x,
-          velocityRef.current.z,
-          dt
+        constraintResult = navigator.constrainMovement(
+          subPrevX,
+          subPrevZ,
+          subDesiredVx,
+          subDesiredVz,
+          FIXED_PHYSICS_DT
         );
+
         posRef.current.x = constraintResult.x;
         posRef.current.z = constraintResult.z;
-        const targetFloorY = navigator.getHQInteriorFloorY(posRef.current.x, posRef.current.z);
-        posRef.current.y += (targetFloorY - posRef.current.y) * Math.min(1, dt * 12.0);
-
-        // Update exit doorway proximity only when boolean state changes
-        const nearExit =
-          posRef.current.z >= 6.4 &&
-          (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
-        if (worldStore.getState().hqNearExit !== nearExit) {
-          worldStore.getState().setHqNearExit(nearExit);
+        groundY = navigator.getGroundElevation(posRef.current.x, posRef.current.z);
+        const stepSnap = 1.0 - Math.exp(-24.0 * FIXED_PHYSICS_DT);
+        posRef.current.y += (groundY - posRef.current.y) * stepSnap;
+        if (Math.abs(groundY - posRef.current.y) < 0.002) {
+          posRef.current.y = groundY;
         }
       }
-    } else {
-      constraintResult = navigator.constrainMovement(
-        prevX,
-        prevZ,
-        velocityRef.current.x,
-        velocityRef.current.z,
-        dt
-      );
 
-      posRef.current.x = constraintResult.x;
-      posRef.current.z = constraintResult.z;
-      posRef.current.y = 0.22;
+      velocityRef.current.x = constraintResult.vx;
+      velocityRef.current.z = constraintResult.vz;
 
-      // Check Landmark Proximity for [E] Interaction Prompt (throttled to ~6Hz for optimal CPU frame budget)
-      proximityTimerRef.current += dt;
+      const subSpeed = Math.hypot(velocityRef.current.x, velocityRef.current.z);
+      if (subSpeed > 0.15) {
+        const heading = Math.atan2(velocityRef.current.x, velocityRef.current.z);
+        _targetQuat.setFromAxisAngle(_upAxis, heading);
+        quatRef.current.rotateTowards(_targetQuat, ROTATION_SPEED * FIXED_PHYSICS_DT);
+      }
+
+      lastConstraintRef.current.isBlocked = constraintResult.isBlocked;
+      lastConstraintRef.current.contactCount = constraintResult.contactCount;
+      lastConstraintRef.current.colliderId = constraintResult.colliderId;
+      lastConstraintRef.current.contactX = constraintResult.contactX;
+      lastConstraintRef.current.contactZ = constraintResult.contactZ;
+      lastConstraintRef.current.normalX = constraintResult.normalX;
+      lastConstraintRef.current.normalZ = constraintResult.normalZ;
+
+      if (hqInteriorPhase === 'outside' && !constraintResult.isBlocked) {
+        safeCheckTimerRef.current += FIXED_PHYSICS_DT;
+        if (safeCheckTimerRef.current >= 0.35) {
+          safeCheckTimerRef.current = 0;
+          if (!navigator.checkBuildingCollision(posRef.current.x, posRef.current.z)) {
+            lastSafePosRef.current.x = posRef.current.x;
+            lastSafePosRef.current.y = posRef.current.y;
+            lastSafePosRef.current.z = posRef.current.z;
+          }
+        }
+      }
+
+      const subDisp = Math.hypot(posRef.current.x - subPrevX, posRef.current.z - subPrevZ);
+      const dotNormal = _moveVec.x * constraintResult.normalX + _moveVec.z * constraintResult.normalZ;
+      const isIntentionalFlatWallPush =
+        constraintResult.isBlocked &&
+        dotNormal < -0.92 &&
+        (hqInteriorPhase !== 'outside' || !navigator.checkBuildingCollision(posRef.current.x, posRef.current.z));
+
+      if (hasInput && subPreSpeed > 0.4 && subDisp < 0.06 * FIXED_PHYSICS_DT && !isIntentionalFlatWallPush) {
+        stuckTimerRef.current += FIXED_PHYSICS_DT;
+        if (stuckTimerRef.current >= 0.45 && hqInteriorPhase === 'outside') {
+          const depen = navigator.depenetratePosition(posRef.current.x, posRef.current.z);
+          if (depen.moved) {
+            posRef.current.x = depen.x;
+            posRef.current.z = depen.z;
+            posRef.current.y = navigator.getGroundElevation(depen.x, depen.z);
+          }
+        }
+        if (stuckTimerRef.current >= 1.25) {
+          if (!worldStore.getState().stuckRecoveryAvailable) {
+            worldStore.getState().setStuckRecoveryAvailable(true);
+          }
+          if (!hasLoggedStuckRef.current) {
+            hasLoggedStuckRef.current = true;
+            console.warn('[PlayableAvatar] Sustained movement block detected', {
+              colliderId: constraintResult.colliderId,
+              position: [posRef.current.x.toFixed(2), posRef.current.z.toFixed(2)],
+              attemptedDir: [_moveVec.x.toFixed(2), _moveVec.z.toFixed(2)],
+              normal: [constraintResult.normalX.toFixed(2), constraintResult.normalZ.toFixed(2)],
+            });
+          }
+        }
+      } else {
+        stuckTimerRef.current = 0;
+        hasLoggedStuckRef.current = false;
+        if (subDisp > 0.25 * FIXED_PHYSICS_DT && worldStore.getState().stuckRecoveryAvailable) {
+          worldStore.getState().setStuckRecoveryAvailable(false);
+        }
+      }
+    }
+
+    // Throttled Landmark Proximity Check for [E] Interaction Prompt (~6Hz)
+    if (hqInteriorPhase === 'outside') {
+      proximityTimerRef.current += frameDt;
       if (proximityTimerRef.current >= 0.16) {
         proximityTimerRef.current = 0;
         const nearbyLandmark = navigator.checkLandmarkProximity(
@@ -633,36 +835,48 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       }
     }
 
-    // Publish collision telemetry & detect sustained stuck states
-    avatarGameplayState.isColliding = constraintResult.isBlocked;
-    avatarGameplayState.lastColliderId = constraintResult.colliderId;
-    avatarGameplayState.lastContactX = constraintResult.contactX;
-    avatarGameplayState.lastContactZ = constraintResult.contactZ;
-    avatarGameplayState.lastNormalX = constraintResult.normalX;
-    avatarGameplayState.lastNormalZ = constraintResult.normalZ;
+    const postSpeed = Math.hypot(velocityRef.current.x, velocityRef.current.z);
+    speedRef.current = postSpeed;
+    const isMoving = postSpeed > 0.15;
+    const actualDx = posRef.current.x - frameStartX;
+    const actualDz = posRef.current.z - frameStartZ;
+    const actualDisp = Math.hypot(actualDx, actualDz);
+    const lc = lastConstraintRef.current;
+
+    // Publish full movement, timing & freeze telemetry (zero allocations)
+    avatarGameplayState.isMoving = isMoving;
+    avatarGameplayState.isMovingForward = hasInput && inputForward > 0 && isMoving;
+    avatarGameplayState.currentSpeed = postSpeed;
+    avatarGameplayState.isSprinting = isRunning && postSpeed > 2.8;
+    avatarGameplayState.isGrounded = Math.abs(posRef.current.y - groundY) < 0.08;
+    avatarGameplayState.groundElevation = groundY;
+    avatarGameplayState.posX = posRef.current.x;
+    avatarGameplayState.posY = posRef.current.y;
+    avatarGameplayState.posZ = posRef.current.z;
+    avatarGameplayState.isColliding = lc.isBlocked;
+    avatarGameplayState.contactCount = lc.contactCount;
+    avatarGameplayState.lastColliderId = lc.colliderId;
+    avatarGameplayState.lastContactX = lc.contactX;
+    avatarGameplayState.lastContactZ = lc.contactZ;
+    avatarGameplayState.lastNormalX = lc.normalX;
+    avatarGameplayState.lastNormalZ = lc.normalZ;
     avatarGameplayState.lastMoveDirX = hasInput ? _moveVec.x : 0;
     avatarGameplayState.lastMoveDirZ = hasInput ? _moveVec.z : 0;
-
-    const actualDisp = Math.hypot(posRef.current.x - prevX, posRef.current.z - prevZ);
-    if (hasInput && curSpeed > 0.4 && actualDisp < 0.08 * dt) {
-      stuckTimerRef.current += dt;
-      if (stuckTimerRef.current >= 0.75 && !hasLoggedStuckRef.current) {
-        hasLoggedStuckRef.current = true;
-        const dotNormal =
-          _moveVec.x * constraintResult.normalX + _moveVec.z * constraintResult.normalZ;
-        const isDirectWallBlock = constraintResult.isBlocked && dotNormal < -0.75;
-        console.warn('[PlayableAvatar] Sustained zero displacement detected', {
-          colliderId: constraintResult.colliderId,
-          isDirectWallBlock,
-          position: [posRef.current.x.toFixed(2), posRef.current.z.toFixed(2)],
-          attemptedDir: [_moveVec.x.toFixed(2), _moveVec.z.toFixed(2)],
-          normal: [constraintResult.normalX.toFixed(2), constraintResult.normalZ.toFixed(2)],
-        });
-      }
-    } else {
-      stuckTimerRef.current = 0;
-      hasLoggedStuckRef.current = false;
-    }
+    avatarGameplayState.desiredVx = targetVx;
+    avatarGameplayState.desiredVz = targetVz;
+    avatarGameplayState.actualVx = simTime > 1e-5 ? actualDx / simTime : velocityRef.current.x;
+    avatarGameplayState.actualVz = simTime > 1e-5 ? actualDz / simTime : velocityRef.current.z;
+    avatarGameplayState.posDeltaMag = actualDisp;
+    avatarGameplayState.physicsDurationMs = performance.now() - physStart;
+    avatarGameplayState.freezeDiagnosis = avatarGameplayState.webglContextLost
+      ? 'GL_CONTEXT_LOST'
+      : stuckTimerRef.current >= 1.25
+        ? `STUCK:${lc.colliderId ?? 'unknown'}`
+        : lc.isBlocked && actualDisp < 0.002 && hasInput
+          ? `BLOCKED:${lc.colliderId ?? 'wall'}`
+          : frameDeltaMs > 80
+            ? 'LONG_FRAME'
+            : 'OK';
 
     // Sync 3D transforms
     if (rootGroupRef.current) {
@@ -674,11 +888,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       (window as any).__avatarPos = posRef.current;
       (window as any).__avatarQuat = quatRef.current;
       (window as any).__avatarVelocity = velocityRef.current;
-      (window as any).__avatarSpeed = curSpeed;
+      (window as any).__avatarSpeed = postSpeed;
     }
 
     // 5. Animation State Machine: Idle -> Walk -> Run with smooth crossfading
-    const isSprinting = isRunning && curSpeed > 2.8;
+    const isSprinting = isRunning && postSpeed > 2.8;
     const targetAction: 'idle' | 'walk' | 'run' = !isMoving
       ? 'idle'
       : isSprinting
@@ -699,17 +913,17 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     // 6. Dynamic Stride Timescale (Synchronizes leg stride frequency to ground velocity to eliminate foot sliding)
     if (isMoving) {
       if (actionsRef.current.walk) {
-        actionsRef.current.walk.timeScale = Math.max(0.6, Math.min(1.5, curSpeed / WALK_SPEED));
+        actionsRef.current.walk.timeScale = Math.max(0.6, Math.min(1.5, postSpeed / WALK_SPEED));
       }
       if (actionsRef.current.run) {
-        actionsRef.current.run.timeScale = Math.max(0.7, Math.min(1.6, curSpeed / SPRINT_SPEED));
+        actionsRef.current.run.timeScale = Math.max(0.7, Math.min(1.6, postSpeed / SPRINT_SPEED));
       }
 
       // Footstep Sound Cadence synchronized with locomotion speed
       const stepRate = isSprinting
-        ? (curSpeed / SPRINT_SPEED) * 5.0
-        : (curSpeed / WALK_SPEED) * 3.2;
-      stepTimerRef.current += dt * stepRate;
+        ? (postSpeed / SPRINT_SPEED) * 5.0
+        : (postSpeed / WALK_SPEED) * 3.2;
+      stepTimerRef.current += frameDt * stepRate;
       if (stepTimerRef.current >= 1.0) {
         stepTimerRef.current -= 1.0;
         urbanAudio.playFootstep(isSprinting);
@@ -719,7 +933,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     }
 
     // Update Skeletal Animation Mixer
-    mixerRef.current?.update(dt);
+    mixerRef.current?.update(frameDt);
   }); // Default priority: runs with frame loop, preserving R3F automatic scene render
 
   return (
