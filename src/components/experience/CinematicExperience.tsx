@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Compass } from 'lucide-react';
 import { SmoothScroll } from '@/components/SmoothScroll';
 import { ExperienceModeProvider } from './ExperienceModeContext';
 import { ExperienceSoundProvider } from './ExperienceSound';
