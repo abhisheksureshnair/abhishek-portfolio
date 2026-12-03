@@ -20,15 +20,17 @@ import { WorldScene } from '@/world/WorldScene';
 export const CinematicExperience: React.FC = () => {
   const searchParams = useSearchParams();
   const initialViewParam = searchParams?.get('view') || searchParams?.get('mode');
+  const [prevViewParam, setPrevViewParam] = useState(initialViewParam);
   const [currentView, setCurrentView] = useState<'story' | 'world'>(
     initialViewParam === 'world' ? 'world' : 'story'
   );
 
-  useEffect(() => {
+  if (initialViewParam !== prevViewParam) {
+    setPrevViewParam(initialViewParam);
     if (initialViewParam === 'world') {
       setCurrentView('world');
     }
-  }, [initialViewParam]);
+  }
 
   // Lock root document scrolling during 3D open-world simulation to eliminate scroll wheel frame drops
   useEffect(() => {
