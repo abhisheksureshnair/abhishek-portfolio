@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { PerformanceProvider } from "@/components/PerformanceControl";
+import { ExperienceTransitionProvider } from "@/components/ExperienceTransition";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const viewport: Viewport = {
@@ -165,7 +166,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <PerformanceProvider>
-          {children}
+          <ExperienceTransitionProvider>
+            {children}
+          </ExperienceTransitionProvider>
         </PerformanceProvider>
         <SpeedInsights />
       </body>

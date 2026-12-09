@@ -58,11 +58,11 @@ export function validateCityRoadNetwork(network: FullCityRoadNetwork = getCityRo
   }
 
   // 3. Test Routing Between All 6 Interactive Portfolio Districts
-  // In the 6x6 grid, central avenues are c = 1, 2, 3, 4 and central streets are r = 1, 2, 3, 4
+  // In the 4x4 road line grid (r = 0..3, c = 0..2 for horizontal; r = 0..2, c = 0..3 for vertical)
   const districtLanes: Record<string, string> = {
     HQ: 'lane-road-h-1-1-eb',
-    About: 'lane-road-h-1-2-eb',
-    Projects: 'lane-road-h-1-3-eb',
+    About: 'lane-road-h-0-1-eb',
+    Projects: 'lane-road-h-1-2-eb',
     Skills: 'lane-road-v-2-1-sb',
     Career: 'lane-road-v-2-3-sb',
     Contact: 'lane-road-h-3-1-eb',

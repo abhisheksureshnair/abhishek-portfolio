@@ -76,15 +76,18 @@ export function useLandmarkInteriorLOD(
     if (now - lastSampleTimeRef.current < 0.35) return; // Sample at ~3Hz
     lastSampleTimeRef.current = now;
 
-    const threshold = effectiveQuality === 'low' ? 18.0 : effectiveQuality === 'medium' ? 28.0 : 38.0;
+    const enterThreshold = effectiveQuality === 'low' ? 14.0 : effectiveQuality === 'medium' ? 20.0 : 26.0;
+    const exitThreshold = enterThreshold + 2.5;
 
     // Use camera position to calculate distance to landmark
     const camX = camera.position.x;
     const camZ = camera.position.z;
     const distToBuilding = Math.hypot(camX - buildingCenter[0], camZ - buildingCenter[1]);
 
-    const shouldShow = distToBuilding <= threshold;
-    setIsNearAvatar((prev) => (prev !== shouldShow ? shouldShow : prev));
+    setIsNearAvatar((prev) => {
+      const shouldShow = prev ? distToBuilding <= exitThreshold : distToBuilding <= enterThreshold;
+      return prev !== shouldShow ? shouldShow : prev;
+    });
   });
 
   // Low quality profile only mounts interior if explicitly selected

@@ -7,6 +7,7 @@ import { useWorldStore, worldStore } from '../stores/worldStore';
 import { getCityRoadNetwork } from '../WorldConfig';
 import { getDistrictFreeRoamNavigator } from './districtFreeRoamNavigator';
 import { avatarGameplayState } from './avatarGameplayState';
+import { usePhysicsWorld } from '../engine/physics/PhysicsWorldProvider';
 
 interface ThirdPersonCameraProps {
   avatarPosRef: React.MutableRefObject<THREE.Vector3>;
@@ -32,9 +33,10 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
   const cameraMode = useWorldStore((s) => s.cameraMode);
   const isInteracting = useWorldStore((s) => s.isInteracting);
 
-  // Central district collision geometry for camera occlusion avoidance
+  // Central district collision geometry & Jolt raycast for camera occlusion avoidance
   const network = useMemo(() => getCityRoadNetwork(), []);
   const navigator = useMemo(() => getDistrictFreeRoamNavigator(network), [network]);
+  const { engine: joltEngine } = usePhysicsWorld();
 
   const distanceRef = useRef<number>(avatarGameplayState.cameraDistance);
   const isPointerLockedRef = useRef<boolean>(false);
@@ -59,6 +61,19 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       const stepCount = 8;
       const camMargin = 0.45;
 
+      // Prefer Jolt 3D narrowphase raycast when active (catches boxes, cylinders, and interior walls)
+      if (joltEngine && !ignoreHqCollider) {
+        const hit = joltEngine.castRay(
+          [target.x, target.y, target.z],
+          [unitX, 0, unitZ],
+          desiredDist + camMargin
+        );
+        if (hit.hit && hit.bodyId !== 'world-ground-slab') {
+          const hitDist = hit.fraction * (desiredDist + camMargin);
+          return Math.max(1.6, hitDist - camMargin);
+        }
+      }
+
       for (let i = 1; i <= stepCount; i++) {
         const testDist = (desiredDist * i) / stepCount;
         const testX = target.x + unitX * testDist;
@@ -81,7 +96,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
       }
       return maxClearDistance;
     };
-  }, [navigator]);
+  }, [navigator, joltEngine]);
 
   // 1. Field of View Management (70° for third-person open world, restore on exit)
   useEffect(() => {

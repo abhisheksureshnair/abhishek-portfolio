@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useProgress } from '@react-three/drei';
 import { useWorldStore, worldStore } from '../stores/worldStore';
-import { Compass, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Compass, AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { useExperienceTransition } from '@/components/ExperienceTransition';
 
 interface WorldLoadingScreenProps {
   onSwitchToStory?: () => void;
@@ -17,6 +18,7 @@ export const WorldLoadingScreen: React.FC<WorldLoadingScreenProps> = ({
   const { active, progress, errors, item, loaded, total } = useProgress();
   const isSceneReady = useWorldStore((s) => s.isSceneReady);
   const isAvatarReady = useWorldStore((s) => s.isAvatarReady);
+  const { navigateWithTransition } = useExperienceTransition();
 
   const [displayProgress, setDisplayProgress] = useState<number>(0);
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
@@ -168,15 +170,19 @@ export const WorldLoadingScreen: React.FC<WorldLoadingScreenProps> = ({
             </button>
           )}
 
-          {onSwitchToStory && (
-            <button
-              onClick={onSwitchToStory}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 hover:text-white text-xs font-mono transition-all hover:scale-105 active:scale-95"
-            >
-              <span>Story Mode</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <button
+            onClick={() => {
+              if (onSwitchToStory) {
+                onSwitchToStory();
+              } else {
+                navigateWithTransition('/story', 'world-exit');
+              }
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:text-white text-xs font-mono transition-all hover:scale-105 active:scale-95"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Story</span>
+          </button>
         </div>
       </div>
     </div>

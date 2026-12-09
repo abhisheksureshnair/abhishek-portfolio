@@ -7,19 +7,18 @@ import { Flame, Smartphone, Terminal, Sparkles, Menu, X, ArrowLeft, Compass, Git
 import { ExperienceSoundButton } from './ExperienceSound';
 import { EXPERIENCE_DATA, ExperienceMode } from './ExperienceData';
 import { useExperienceMode } from './ExperienceModeContext';
+import { useExperienceTransition } from '@/components/ExperienceTransition';
 
 interface ExperienceNavbarProps {
   currentView?: 'story' | 'world';
   onToggleView?: (view: 'story' | 'world') => void;
 }
 
-export const ExperienceNavbar: React.FC<ExperienceNavbarProps> = ({
-  currentView = 'story',
-  onToggleView,
-}) => {
+export const ExperienceNavbar: React.FC<ExperienceNavbarProps> = () => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { mode, setMode } = useExperienceMode();
+  const { navigateWithTransition } = useExperienceTransition();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -52,11 +51,17 @@ export const ExperienceNavbar: React.FC<ExperienceNavbarProps> = ({
         <div className="flex items-center gap-3">
           <Link
             href="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                navigateWithTransition('/', 'classic-enter');
+              }
+            }}
             className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-mono text-amber-300 hover:bg-amber-500/20 hover:border-amber-400 transition-all"
-            title="Switch to Classic Portfolio"
+            title="Back to Classic Portfolio"
           >
             <ArrowLeft className="h-3 w-3" />
-            <span className="hidden sm:inline">Classic View</span>
+            <span className="hidden sm:inline">Back to Portfolio</span>
           </Link>
 
           <a
@@ -124,21 +129,21 @@ export const ExperienceNavbar: React.FC<ExperienceNavbarProps> = ({
 
         {/* Controls: 3D World Switcher, GitHub Nexus, Audio & Contact CTA */}
         <div className="flex items-center gap-2">
-          {/* 3D Open World Switcher Button */}
-          {onToggleView && (
-            <button
-              onClick={() => onToggleView(currentView === 'world' ? 'story' : 'world')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-mono font-bold transition-all ${
-                currentView === 'world'
-                  ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.5)]'
-                  : 'bg-white/10 text-cyan-300 hover:bg-white/20 hover:text-white border border-cyan-500/30'
-              }`}
-              title="Toggle between 3D Open World & Scrolly Story"
-            >
-              <Compass className="h-3.5 w-3.5 text-cyan-400 animate-spin" />
-              <span>{currentView === 'world' ? 'STORY VIEW' : '3D OPEN WORLD'}</span>
-            </button>
-          )}
+          {/* Prominent Enter 3D World Button */}
+          <Link
+            href="/world"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                navigateWithTransition('/world', 'world-enter');
+              }
+            }}
+            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-600 px-3.5 py-1.5 text-[11px] font-mono font-bold text-white shadow-[0_0_20px_rgba(6,182,212,0.4)] hover:scale-105 active:scale-95 transition-all"
+            title="Enter Interactive 3D Developer Universe"
+          >
+            <Compass className="h-3.5 w-3.5 text-white" />
+            <span>Enter 3D World</span>
+          </Link>
 
           {/* Direct Link to GitHub Universe */}
           <Link
@@ -212,12 +217,33 @@ export const ExperienceNavbar: React.FC<ExperienceNavbarProps> = ({
             ))}
 
             <Link
+              href="/world"
+              onClick={(e) => {
+                setMobileMenuOpen(false);
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  navigateWithTransition('/world', 'world-enter');
+                }
+              }}
+              className="flex items-center justify-center gap-2 text-xs font-mono font-bold text-white rounded-full py-2.5 bg-gradient-to-r from-cyan-500 to-indigo-600 shadow-[0_0_20px_rgba(6,182,212,0.35)]"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Enter 3D World</span>
+            </Link>
+
+            <Link
               href="/"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={(e) => {
+                setMobileMenuOpen(false);
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  navigateWithTransition('/', 'classic-enter');
+                }
+              }}
               className="flex items-center justify-center gap-2 text-xs font-mono text-amber-400 border border-amber-500/30 rounded-full py-2 bg-amber-500/10"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Classic Portfolio</span>
+              <span>Back to Portfolio</span>
             </Link>
 
             <a

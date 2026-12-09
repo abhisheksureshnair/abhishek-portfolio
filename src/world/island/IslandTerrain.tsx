@@ -1,8 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { createIslandShape } from './islandCoastline';
 import { getSharedTerrainMaterial } from '../terrain/TerrainMaterials';
 import { getCityRoadNetwork } from '../WorldConfig';
+import { useWorldStore, worldStore } from '../stores/worldStore';
+import { getAuthoritativeTerrainHeightfield } from '../engine/terrain/TerrainHeightfield';
+import { buildCoastalTerrainChunks } from '../engine/terrain/TerrainChunkBuilder';
+import { getSharedProceduralTerrainMaterial } from '../engine/terrain/TerrainMaterial';
+import { CoastalVegetation } from '../engine/terrain/CoastalVegetation';
 
 interface IslandTerrainProps {
   onGroundClick?: (point: THREE.Vector3) => void;
@@ -20,28 +24,54 @@ interface IslandTerrainProps {
  */
 export const IslandTerrain: React.FC<IslandTerrainProps> = ({ onGroundClick }) => {
   const terrainMaterial = useMemo(() => getSharedTerrainMaterial(), []);
+  const proceduralTerrainMaterial = useMemo(() => getSharedProceduralTerrainMaterial(), []);
+  const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
   const network = useMemo(() => getCityRoadNetwork(), []);
 
-  // 1. Generate Triangulated Organic Island Geometry from Coastline Shape
-  const islandGeometry = useMemo(() => {
-    const shape = createIslandShape();
-    const geo = new THREE.ShapeGeometry(shape);
-
-    // Compute real-world UV coordinates matching the 40m city block pitch
+  // 1. Flat Protected Urban Foundation (|x|,|z| <= 402m, 2 triangles at Y = 0.00m)
+  const urbanBaseGeometry = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(804, 804, 1, 1);
     const pos = geo.attributes.position;
-    const uvs = new Float32Array((pos.count) * 2);
+    const uvs = new Float32Array(pos.count * 2);
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i); // Note: In 2D Shape, Y corresponds to world Z
-      uvs[i * 2] = x / 40.0;
-      uvs[i * 2 + 1] = -y / 40.0; // Shape Y = -Z, so -Y = Z
+      uvs[i * 2] = pos.getX(i) / 40.0;
+      uvs[i * 2 + 1] = pos.getY(i) / 40.0;
     }
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geo.computeVertexNormals();
-    geo.computeBoundingBox();
-    geo.computeBoundingSphere();
     return geo;
   }, []);
+
+  // 2. Procedural FastNoiseLite Coastal Ring Chunks (Hills, Beaches, Cliffs)
+  const coastalChunks = useMemo(() => {
+    const t0 = performance.now();
+    const heightfield = getAuthoritativeTerrainHeightfield();
+    const chunks = buildCoastalTerrainChunks(heightfield, effectiveQuality);
+    const genMs = parseFloat((performance.now() - t0).toFixed(2));
+    const triCount = chunks.reduce((s, c) => s + c.triangleCount, 2);
+
+    worldStore.getState().setTerrainTelemetry({
+      seed: heightfield.config.seed,
+      generationMs: genMs,
+      chunkCount: chunks.length,
+      visibleChunks: chunks.length,
+      triangleCount: triCount,
+      lodTier: effectiveQuality,
+      oceanQuality: effectiveQuality,
+    });
+    return chunks;
+  }, [effectiveQuality]);
+
+  useEffect(() => {
+    return () => {
+      coastalChunks.forEach((c) => c.geometry.dispose());
+    };
+  }, [coastalChunks]);
+
+  useEffect(() => {
+    return () => {
+      urbanBaseGeometry.dispose();
+    };
+  }, [urbanBaseGeometry]);
 
   // 2. Survey foundations for the remaining unbuilt protected central portfolio plots
   // Built parcels (HQ, Innovation Center, Skills Tower, Civic Plaza, Career Center, About Studio, Contact Hub, AI Research Center) manage their own plinths & forecourts
@@ -81,9 +111,9 @@ export const IslandTerrain: React.FC<IslandTerrainProps> = ({ onGroundClick }) =
 
   return (
     <group name="IslandTerrainSystem">
-      {/* 1. Main Continuous Organic Island Landmass */}
+      {/* 1. Protected Urban City Ground Plane (Y = 0.00m) */}
       <mesh
-        geometry={islandGeometry}
+        geometry={urbanBaseGeometry}
         material={terrainMaterial}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 0]}
@@ -96,6 +126,19 @@ export const IslandTerrain: React.FC<IslandTerrainProps> = ({ onGroundClick }) =
           }
         }}
       />
+
+      {/* 1b. Procedural FastNoiseLite Coastal Hills, Beaches & Rocky Bluffs (4 seamless chunks) */}
+      {coastalChunks.map((chunk) => (
+        <mesh
+          key={chunk.id}
+          geometry={chunk.geometry}
+          material={proceduralTerrainMaterial}
+          receiveShadow
+        />
+      ))}
+
+      {/* 1c. Deterministic Instanced Coastal Vegetation with Wind Shader */}
+      <CoastalVegetation quality={effectiveQuality} />
 
       {/* 2. Finished 3D Survey Pads for Unbuilt Central Portfolio Plots (Zero Z-Fighting) */}
       {unbuiltProtectedPlots.map((plot) => {

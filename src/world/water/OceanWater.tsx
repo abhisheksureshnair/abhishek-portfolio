@@ -153,6 +153,7 @@ const OceanFragmentShader = `
 
 export const OceanWater: React.FC = () => {
   const timeOfDay = useWorldStore((s) => s.timeOfDay);
+  const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
 
   const sunPosition = useMemo(() => {
@@ -231,11 +232,17 @@ export const OceanWater: React.FC = () => {
     }
   });
 
-  // Expansive ocean plane (7200m x 7200m) with optimized 96x96 wave segments (18,432 triangles vs 64,800)
+  // Quality-aware expansive ocean plane (7200m x 7200m)
   const oceanGeometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(7200, 7200, 96, 96);
-    return geo;
-  }, []);
+    const segs = effectiveQuality === 'low' ? 48 : effectiveQuality === 'medium' ? 72 : 96;
+    return new THREE.PlaneGeometry(7200, 7200, segs, segs);
+  }, [effectiveQuality]);
+
+  useEffect(() => {
+    return () => {
+      oceanGeometry.dispose();
+    };
+  }, [oceanGeometry]);
 
   return (
     <mesh

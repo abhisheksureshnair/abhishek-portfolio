@@ -1,4 +1,4 @@
-import React, { Suspense, useRef, useCallback } from 'react';
+import React, { Suspense, useRef, useCallback, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useWorldStore, worldStore } from './stores/worldStore';
@@ -6,6 +6,12 @@ import { WORLD_CONFIG } from './WorldConfig';
 import { WorldSky } from './lighting/WorldSky';
 import { WorldLighting } from './lighting/WorldLighting';
 import { WorldPhysics } from './physics/WorldPhysics';
+import { NavigationWorldProvider } from './engine/navigation/NavigationWorldProvider';
+import { NavigationDebugRenderer } from './engine/navigation/NavigationDebugRenderer';
+import { PedestrianCrowd } from './engine/character/PedestrianCrowd';
+import { preloadCorePBRMaterials } from './engine/assets/MaterialRegistry';
+import { sharedAssetCache } from './engine/assets/AssetCache';
+import { ensureMeshoptDecoder } from './engine/assets/MeshoptConfig';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -73,6 +79,19 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   const avatarQuatRef = useRef<THREE.Quaternion>(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
   const initialCameraModeRef = useRef(worldStore.getState().cameraMode);
   const isInitialAvatar = initialCameraModeRef.current === 'avatar';
+  const glCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    ensureMeshoptDecoder();
+    preloadCorePBRMaterials();
+    return () => {
+      if (glCleanupRef.current) {
+        glCleanupRef.current();
+        glCleanupRef.current = null;
+      }
+      sharedAssetCache.disposeAll();
+    };
+  }, []);
 
   const handleLandmarkInteract = useCallback(
     (landmarkId: string) => {
@@ -143,17 +162,52 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         gl.shadowMap.type = THREE.PCFShadowMap;
 
         const canvasEl = gl.domElement;
-        canvasEl.addEventListener('webglcontextlost', (event) => {
+        const handleContextLost = (event: Event) => {
           event.preventDefault();
           avatarGameplayState.webglContextLost = true;
           avatarGameplayState.freezeDiagnosis = 'GL_CONTEXT_LOST';
           console.warn('[WorldCanvas] WebGL context lost — waiting for browser restoration.');
-        });
-        canvasEl.addEventListener('webglcontextrestored', () => {
+        };
+        const handleContextRestored = () => {
           avatarGameplayState.webglContextLost = false;
           avatarGameplayState.freezeDiagnosis = 'OK';
           console.info('[WorldCanvas] WebGL context restored cleanly.');
-        });
+        };
+
+        canvasEl.addEventListener('webglcontextlost', handleContextLost);
+        canvasEl.addEventListener('webglcontextrestored', handleContextRestored);
+
+        glCleanupRef.current = () => {
+          canvasEl.removeEventListener('webglcontextlost', handleContextLost);
+          canvasEl.removeEventListener('webglcontextrestored', handleContextRestored);
+
+          scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.geometry) {
+              mesh.geometry.dispose();
+            }
+            if (mesh.material) {
+              const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mat of materials) {
+                for (const value of Object.values(mat)) {
+                  if (value && typeof value === 'object' && 'isTexture' in value && value.isTexture) {
+                    (value as THREE.Texture).dispose();
+                  }
+                }
+                mat.dispose();
+              }
+            }
+          });
+
+          gl.dispose();
+
+          if (typeof window !== 'undefined') {
+            delete (window as any).__scene;
+            delete (window as any).__gl;
+            delete (window as any).__camera;
+            delete (window as any).__r3fState;
+          }
+        };
 
         worldStore.getState().setIsSceneReady(true);
       }}
@@ -170,14 +224,34 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         {/* 2. Realistic Daylight & Soft Directional Sun Shadowing */}
         <WorldLighting />
 
-        {/* 3. Physics & World Collision Foundations */}
-        <WorldPhysics>
-          {/* Continuous Organic Island Landmass Ground Terrain */}
-          <Terrain onGroundClick={onGroundClick} />
+        {/* 3. Physics & Navigation Foundations */}
+        <NavigationWorldProvider>
+          <WorldPhysics>
+            {/* Continuous Organic Island Landmass Ground Terrain */}
+            <Terrain onGroundClick={onGroundClick} />
 
-          {/* Central Protected District Sidewalks & Curbs */}
-          <Sidewalk onSidewalkClick={onGroundClick} />
-        </WorldPhysics>
+            {/* Central Protected District Sidewalks & Curbs */}
+            <Sidewalk onSidewalkClick={onGroundClick} />
+
+            {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
+            <PlayableAvatar
+              onInteractLandmark={handleLandmarkInteract}
+              avatarPosRef={avatarPosRef}
+              avatarQuatRef={avatarQuatRef}
+            />
+
+            {/* 6. Active Camera Controller (Orbit vs Story Ground vs Avatar Third-Person) */}
+            {cameraMode === 'avatar' ? (
+              <ThirdPersonCamera avatarPosRef={avatarPosRef} avatarQuatRef={avatarQuatRef} />
+            ) : cameraMode === 'story' ? (
+              <StoryCamera />
+            ) : (
+              <OrbitCamera />
+            )}
+          </WorldPhysics>
+          <PedestrianCrowd />
+          <NavigationDebugRenderer />
+        </NavigationWorldProvider>
 
         {/* 3b. Phase 2.0.5 Waterfront Marine Infrastructure, Seawalls, Promenade & Piers */}
         <WaterfrontPerimeter />
@@ -247,22 +321,6 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
         {/* 5l. Phase 3.0.2 Playable Boundary Visual Debug (Dev toggle only) */}
         <PlayableBoundaryDebug />
-
-        {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
-        <PlayableAvatar
-          onInteractLandmark={handleLandmarkInteract}
-          avatarPosRef={avatarPosRef}
-          avatarQuatRef={avatarQuatRef}
-        />
-
-        {/* 6. Active Camera Controller (Orbit vs Story Ground vs Avatar Third-Person) */}
-        {cameraMode === 'avatar' ? (
-          <ThirdPersonCamera avatarPosRef={avatarPosRef} avatarQuatRef={avatarQuatRef} />
-        ) : cameraMode === 'story' ? (
-          <StoryCamera />
-        ) : (
-          <OrbitCamera />
-        )}
 
         {/* 7. Autonomous Vehicle & Pedestrian Navigation Debug Overlay + Active 3D Waypoint Guide */}
         <NavigationDebugOverlay />

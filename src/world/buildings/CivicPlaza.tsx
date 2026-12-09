@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSharedCityMaterials } from './BuildingArchetypes';
+import { getSharedPBRMaterial } from '../engine/assets/MaterialRegistry';
+import { sharedAssetCache } from '../engine/assets/AssetCache';
 
 interface CivicPlazaProps {
   position?: [number, number, number];
@@ -26,8 +28,46 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
   position = [-40.0, 0, -40.0],
 }) => {
   const materials = getSharedCityMaterials();
+  const stoneMat = useMemo(() => getSharedPBRMaterial('stone'), []);
+  const marbleMat = useMemo(() => getSharedPBRMaterial('marble'), []);
+  const steelMat = useMemo(() => getSharedPBRMaterial('brushedSteel'), []);
+  const ledCyanMat = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateMaterial('civic:led-cyan', () =>
+        new THREE.MeshBasicMaterial({ color: '#00f0ff' })
+      ),
+    []
+  );
+  const ledNodeGeo = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateGeometry(
+        'civic:led-node',
+        () => new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12)
+      ),
+    []
+  );
+  const ledNodesRef = useRef<THREE.InstancedMesh>(null);
   const sculptureRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+
+  useEffect(() => {
+    const mesh = ledNodesRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const coords: [number, number][] = [
+      [-6.2, -6.2],
+      [-6.2, 6.2],
+      [6.2, -6.2],
+      [6.2, 6.2],
+    ];
+    coords.forEach(([nx, nz], idx) => {
+      dummy.position.set(nx, 0.25, nz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, []);
 
   useFrame((state, delta) => {
     const dx = state.camera.position.x - position[0];
@@ -58,19 +98,19 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
       {/* Perimeter Beveled Basalt Border Frame */}
       <mesh position={[0, 0.245, 0]} receiveShadow>
         <ringGeometry args={[9.5, 11.5, 32]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.7} metalness={0.2} />
+        <primitive object={stoneMat} attach="material" />
       </mesh>
 
       {/* Inner Concentric Light Granite Walkway Ring */}
       <mesh position={[0, 0.246, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <ringGeometry args={[4.2, 9.4, 48]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.65} metalness={0.15} />
+        <primitive object={marbleMat} attach="material" />
       </mesh>
 
       {/* Center Dark Granite Pool Surround */}
       <mesh position={[0, 0.247, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[4.15, 36]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.8} metalness={0.1} />
+        <primitive object={steelMat} attach="material" />
       </mesh>
 
       {/* =========================================================================
@@ -97,15 +137,8 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
         <meshBasicMaterial color="#38bdf8" />
       </mesh>
 
-      {/* Diagonal Inset LED Navigation Nodes */}
-      {[-6.2, 6.2].map((nx) =>
-        [-6.2, 6.2].map((nz) => (
-          <mesh key={`led-node-${nx}-${nz}`} position={[nx, 0.25, nz]}>
-            <cylinderGeometry args={[0.15, 0.15, 0.02, 12]} />
-            <meshBasicMaterial color="#00f0ff" />
-          </mesh>
-        ))
-      )}
+      {/* Diagonal Inset LED Navigation Nodes (Instanced: 1 draw call) */}
+      <instancedMesh ref={ledNodesRef} args={[ledNodeGeo, ledCyanMat, 4]} />
 
       {/* =========================================================================
           3. CENTRAL ARCHITECTURAL SCULPTURE & REFLECTING WATER BASIN

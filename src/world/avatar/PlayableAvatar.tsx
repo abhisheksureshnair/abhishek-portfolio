@@ -1,22 +1,24 @@
 'use client';
 
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useGLTF, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getCityRoadNetwork } from '../WorldConfig';
 import { getDistrictFreeRoamNavigator } from './districtFreeRoamNavigator';
 import { BUILDING_ENTRANCE_MAP } from '../buildings/entranceRegistry';
 import { worldStore } from '../stores/worldStore';
+import { usePhysicsWorld } from '../engine/physics/PhysicsWorldProvider';
+import { JoltCharacterController } from '../engine/physics/CharacterController';
+import { useNavigationWorld } from '../engine/navigation/NavigationWorldProvider';
+import { PlayerAutoNavigator } from '../engine/navigation/NavigationAgent';
+import { useSharedCharacterRig } from '../engine/character/CharacterModel';
+import { AnimationStateMachine } from '../engine/character/AnimationStateMachine';
+import { AnimationBlendController } from '../engine/character/AnimationBlendController';
+import { getClipDisplayName } from '../engine/character/CharacterAnimationRegistry';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
 import { avatarGameplayState } from './avatarGameplayState';
-
-// Preload assets
-useGLTF.preload('/models/characters/Soldier.glb');
-useTexture.preload('/models/characters/developer_diffuse.jpg');
 
 interface PlayableAvatarProps {
   onInteractLandmark?: (landmarkId: string) => void;
@@ -49,9 +51,13 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const { camera } = useThree();
   const rootGroupRef = useRef<THREE.Group>(null);
 
-  // Central 3x3 District Free-Roaming Navigation System
+  // Central 3x3 District Free-Roaming Navigation System & Jolt Character Controller
   const network = useMemo(() => getCityRoadNetwork(), []);
   const navigator = useMemo(() => getDistrictFreeRoamNavigator(network), [network]);
+  const { engine: joltEngine } = usePhysicsWorld();
+  const joltControllerRef = useRef<JoltCharacterController | null>(null);
+  const { engine: navEngine } = useNavigationWorld();
+  const autoNavRef = useRef<PlayerAutoNavigator>(new PlayerAutoNavigator());
   const searchParams = useSearchParams();
   const avatarPosParam = searchParams.get('avatar_pos') || searchParams.get('pos');
 
@@ -130,6 +136,26 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const accumulatorRef = useRef<number>(0);
   const hqSeqElapsedRef = useRef<number>(0);
 
+  // Initialize / dispose Jolt CharacterVirtual controller synced with current avatar position
+  useEffect(() => {
+    if (!joltEngine) {
+      joltControllerRef.current = null;
+      return;
+    }
+    const ctrl = new JoltCharacterController(joltEngine, [
+      posRef.current.x,
+      posRef.current.y,
+      posRef.current.z,
+    ]);
+    joltControllerRef.current = ctrl;
+    return () => {
+      if (joltControllerRef.current === ctrl) {
+        joltControllerRef.current = null;
+      }
+      ctrl.dispose();
+    };
+  }, [joltEngine]);
+
   // Initialize camera gameplay state behind avatar at spawn
   useEffect(() => {
     avatarGameplayState.initializeSpawn(spawnPoint.heading);
@@ -152,83 +178,29 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     }
   }, [externalPosRef, externalQuatRef]);
 
-  // Load 3D Rigged Human Model & Modern Casual Textures
-  const { scene, animations } = useGLTF('/models/characters/Soldier.glb');
-  const developerDiffuseMap = useTexture('/models/characters/developer_diffuse.jpg');
+  // Load shared 3D Rigged Human Model & Modern Casual Developer Materials
+  const handleAvatarReady = useCallback(() => {
+    worldStore.getState().setIsAvatarReady(true);
+  }, []);
+  const { object: avatarScene, clips } = useSharedCharacterRig({
+    isPlayer: true,
+    lodTier: 'full',
+    onReady: handleAvatarReady,
+  });
 
-  useMemo(() => {
-    developerDiffuseMap.flipY = false;
-    developerDiffuseMap.colorSpace = THREE.SRGBColorSpace;
-  }, [developerDiffuseMap]);
-
-  // Clone skinned character hierarchy and apply modern casual developer materials
-  const avatarScene = useMemo(() => {
-    const cloned = clone(scene);
-    // Phase 3.0.6 Section 2: 180° visual model rotation correction.
-    // Soldier.glb model natively faces -Z in rest pose; rotating by PI aligns visual front with controller +Z.
-    cloned.rotation.y = Math.PI;
-
-    cloned.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-
-        if (mesh.name === 'vanguard_visor') {
-          // Hide combat visor for realistic casual modern developer look
-          mesh.visible = false;
-        } else if (mesh.name === 'vanguard_Mesh') {
-          // Apply black leather jacket, grey shirt, dark jeans, and sneaker textures
-          mesh.material = new THREE.MeshStandardMaterial({
-            map: developerDiffuseMap,
-            roughness: 0.62,
-            metalness: 0.12,
-          });
-        }
-      }
-    });
-
-    return cloned;
-  }, [scene, developerDiffuseMap]);
+  // Modular Animation State Machine & Blend Controller
+  const animFsmRef = useRef<AnimationStateMachine>(new AnimationStateMachine());
+  const animBlendRef = useRef<AnimationBlendController | null>(null);
+  const animTelemetryAccumRef = useRef<number>(0);
 
   useEffect(() => {
-    if (avatarScene) {
-      worldStore.getState().setIsAvatarReady(true);
-    }
-  }, [avatarScene]);
-
-  // Animation Mixer and Locomotion Actions
-  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const actionsRef = useRef<{
-    idle?: THREE.AnimationAction;
-    walk?: THREE.AnimationAction;
-    run?: THREE.AnimationAction;
-  }>({});
-  const activeActionNameRef = useRef<'idle' | 'walk' | 'run'>('idle');
-
-  useEffect(() => {
-    if (!avatarScene || animations.length === 0) return;
-    const mixer = new THREE.AnimationMixer(avatarScene);
-    mixerRef.current = mixer;
-
-    const idleClip = animations.find((a) => a.name.toLowerCase().includes('idle'));
-    const walkClip = animations.find((a) => a.name.toLowerCase().includes('walk'));
-    const runClip = animations.find((a) => a.name.toLowerCase().includes('run'));
-
-    if (idleClip) actionsRef.current.idle = mixer.clipAction(idleClip);
-    if (walkClip) actionsRef.current.walk = mixer.clipAction(walkClip);
-    if (runClip) actionsRef.current.run = mixer.clipAction(runClip);
-
-    const initialAction = actionsRef.current.idle;
-    if (initialAction) {
-      initialAction.play();
-      activeActionNameRef.current = 'idle';
-    }
-
+    const blender = new AnimationBlendController(avatarScene, clips);
+    animBlendRef.current = blender;
     return () => {
-      mixer.stopAllAction();
+      blender.dispose();
+      animBlendRef.current = null;
     };
-  }, [avatarScene, animations]);
+  }, [avatarScene, clips]);
 
   // Keyboard & HQ Enter/Exit Event Listeners with focus and blur guards
   useEffect(() => {
@@ -368,7 +340,9 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (worldStore.getState().hqInteriorPhase !== 'outside') return;
       const safe = lastSafePosRef.current;
       const depen = navigator.depenetratePosition(safe.x, safe.z);
-      posRef.current.set(depen.x, navigator.getGroundElevation(depen.x, depen.z), depen.z);
+      const safeY = navigator.getGroundElevation(depen.x, depen.z);
+      posRef.current.set(depen.x, safeY, depen.z);
+      joltControllerRef.current?.teleport(depen.x, safeY, depen.z, 'exterior');
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -376,6 +350,24 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       accumulatorRef.current = 0;
       hasLoggedStuckRef.current = false;
       worldStore.getState().setStuckRecoveryAvailable(false);
+    };
+
+    const handleAutoWalkTo = (e: Event) => {
+      if (worldStore.getState().hqInteriorPhase !== 'outside') return;
+      const detail = (e as CustomEvent<{ x: number; y?: number; z: number }>).detail;
+      if (!detail) return;
+      const start: [number, number, number] = [posRef.current.x, posRef.current.y, posRef.current.z];
+      const end: [number, number, number] = [detail.x, detail.y ?? 0.22, detail.z];
+      if (navEngine) {
+        const res = navEngine.findPath(start, end, 'exterior');
+        if (res.success && res.points.length > 0) {
+          autoNavRef.current.start(res.points);
+          worldStore.getState().setIsAutoWalking(true);
+          return;
+        }
+      }
+      autoNavRef.current.cancel();
+      worldStore.getState().setIsAutoWalking(false);
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -386,6 +378,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     window.addEventListener('skills-enter-trigger', startSkillsEntry);
     window.addEventListener('hq-exit-trigger', startHQExit);
     window.addEventListener('avatar-recover-stuck', recoverStuckAvatar);
+    window.addEventListener('avatar-autowalk-to', handleAutoWalkTo);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -396,8 +389,9 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       window.removeEventListener('skills-enter-trigger', startSkillsEntry);
       window.removeEventListener('hq-exit-trigger', startHQExit);
       window.removeEventListener('avatar-recover-stuck', recoverStuckAvatar);
+      window.removeEventListener('avatar-autowalk-to', handleAutoWalkTo);
     };
-  }, [onInteractLandmark, navigator]);
+  }, [onInteractLandmark, navigator, navEngine]);
 
   const lastConstraintRef = useRef<{
     isBlocked: boolean;
@@ -460,15 +454,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         rootGroupRef.current.quaternion.copy(quatRef.current);
       }
 
-      if (activeActionNameRef.current !== 'idle') {
-        const curAct = actionsRef.current[activeActionNameRef.current];
-        const idleAct = actionsRef.current.idle;
-        if (curAct && idleAct && curAct !== idleAct) {
-          idleAct.reset().crossFadeFrom(curAct, CROSSFADE_DURATION, true).play();
-          activeActionNameRef.current = 'idle';
-        }
-      }
-      mixerRef.current?.update(frameDt);
+      animBlendRef.current?.apply('idle', 1.0, CROSSFADE_DURATION);
+      animBlendRef.current?.update(frameDt);
       return;
     }
 
@@ -487,7 +474,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           rootGroupRef.current.quaternion.copy(quatRef.current);
         }
         avatarGameplayState.physicsDurationMs = performance.now() - physStart;
-        mixerRef.current?.update(frameDt);
+        animBlendRef.current?.update(frameDt);
         return;
       }
 
@@ -540,15 +527,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         avatarGameplayState.isMovingForward = true;
         avatarGameplayState.currentSpeed = walkSpeed;
         avatarGameplayState.posDeltaMag = stepDist;
-
-        if (activeActionNameRef.current !== 'walk') {
-          const curAct = actionsRef.current[activeActionNameRef.current];
-          const walkAct = actionsRef.current.walk;
-          if (curAct && walkAct && curAct !== walkAct) {
-            walkAct.reset().crossFadeFrom(curAct, CROSSFADE_DURATION, true).play();
-            activeActionNameRef.current = 'walk';
-          }
-        }
+        animBlendRef.current?.apply('walk', 1.0, CROSSFADE_DURATION);
       } else {
         posRef.current.set(target[0], target[1], target[2]);
         if (seq.step < waypoints.length - 1) {
@@ -567,6 +546,12 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             worldStore.getState().setHqDoorsOpen(false);
           }
           hqSeqElapsedRef.current = 0;
+          joltControllerRef.current?.teleport(
+            posRef.current.x,
+            posRef.current.y,
+            posRef.current.z,
+            isSkills ? 'skills_interior' : 'hq_interior'
+          );
           worldStore.getState().setHqInteriorPhase('inside');
         } else {
           // Arrived outside doorway: restore normal city exploration with re-entry cooldown
@@ -580,6 +565,12 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           worldStore.getState().setSkillsDoorsOpen(false);
           worldStore.getState().setActiveInteriorBuilding(null);
           hqSeqElapsedRef.current = 0;
+          joltControllerRef.current?.teleport(
+            posRef.current.x,
+            posRef.current.y,
+            posRef.current.z,
+            'exterior'
+          );
           worldStore.getState().setHqInteriorPhase('outside');
         }
       }
@@ -589,7 +580,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         rootGroupRef.current.quaternion.copy(quatRef.current);
       }
       avatarGameplayState.physicsDurationMs = performance.now() - physStart;
-      mixerRef.current?.update(frameDt);
+      animBlendRef.current?.update(frameDt);
       return;
     }
 
@@ -637,9 +628,37 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       _moveVec.normalize();
     }
 
-    const hasInput = _moveVec.lengthSq() > 0.001;
-    const targetVx = hasInput ? _moveVec.x * targetMaxSpeed : 0;
-    const targetVz = hasInput ? _moveVec.z * targetMaxSpeed : 0;
+    const hasManualInput = _moveVec.lengthSq() > 0.001;
+    if (hasManualInput && autoNavRef.current.isActive()) {
+      autoNavRef.current.cancel();
+      if (worldStore.getState().isAutoWalking) {
+        worldStore.getState().setIsAutoWalking(false);
+      }
+    }
+
+    let autoVx = 0;
+    let autoVz = 0;
+    let hasAutoWalk = false;
+    if (!hasManualInput && hqInteriorPhase === 'outside' && autoNavRef.current.isActive()) {
+      const stepVel = autoNavRef.current.computeDesiredVelocity(
+        posRef.current.x,
+        posRef.current.z,
+        isRunning ? SPRINT_SPEED : WALK_SPEED
+      );
+      if (stepVel.arrived) {
+        if (worldStore.getState().isAutoWalking) {
+          worldStore.getState().setIsAutoWalking(false);
+        }
+      } else {
+        autoVx = stepVel.vx;
+        autoVz = stepVel.vz;
+        hasAutoWalk = true;
+      }
+    }
+
+    const hasInput = hasManualInput || hasAutoWalk;
+    const targetVx = hasManualInput ? _moveVec.x * targetMaxSpeed : autoVx;
+    const targetVz = hasManualInput ? _moveVec.z * targetMaxSpeed : autoVz;
     const rate = hasInput ? ACCEL_RATE : DECEL_RATE;
 
     // 2. Fixed-Timestep Simulation Accumulator (120Hz physics steps for 20/30/60 FPS parity)
@@ -681,7 +700,56 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       const subPreSpeed = Math.hypot(subDesiredVx, subDesiredVz);
 
       let constraintResult;
-      if (hqInteriorPhase === 'inside') {
+      const activeJoltCtrl =
+        worldStore.getState().physicsBackend === 'jolt' ? joltControllerRef.current : null;
+
+      if (activeJoltCtrl) {
+        const zone =
+          hqInteriorPhase === 'inside'
+            ? isSkillsInterior
+              ? 'skills_interior'
+              : 'hq_interior'
+            : 'exterior';
+        const joltRes = activeJoltCtrl.step({
+          desiredVx: subDesiredVx,
+          desiredVz: subDesiredVz,
+          dt: FIXED_PHYSICS_DT,
+          zone,
+        });
+        posRef.current.x = joltRes.x;
+        posRef.current.y = joltRes.y;
+        posRef.current.z = joltRes.z;
+        groundY = joltRes.y;
+        constraintResult = {
+          x: joltRes.x,
+          z: joltRes.z,
+          vx: joltRes.vx,
+          vz: joltRes.vz,
+          isBlocked: joltRes.isBlocked,
+          contactCount: joltRes.contactCount,
+          colliderId: joltRes.colliderId,
+          contactX: joltRes.contactX,
+          contactZ: joltRes.contactZ,
+          normalX: joltRes.normalX,
+          normalZ: joltRes.normalZ,
+        };
+
+        if (hqInteriorPhase === 'inside') {
+          if (isSkillsInterior) {
+            const nearExit = posRef.current.x >= -33.4 && Math.abs(posRef.current.z) <= 1.6;
+            if (worldStore.getState().hqNearExit !== nearExit) {
+              worldStore.getState().setHqNearExit(nearExit);
+            }
+          } else {
+            const nearExit =
+              posRef.current.z >= 6.4 &&
+              (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
+            if (worldStore.getState().hqNearExit !== nearExit) {
+              worldStore.getState().setHqNearExit(nearExit);
+            }
+          }
+        }
+      } else if (hqInteriorPhase === 'inside') {
         if (isSkillsInterior) {
           constraintResult = navigator.constrainSkillsInteriorMovement(
             subPrevX,
@@ -891,35 +959,25 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       (window as any).__avatarSpeed = postSpeed;
     }
 
-    // 5. Animation State Machine: Idle -> Walk -> Run with smooth crossfading
+    // 5. Modular Animation State Machine & Blend Controller
+    const animStart = performance.now();
     const isSprinting = isRunning && postSpeed > 2.8;
-    const targetAction: 'idle' | 'walk' | 'run' = !isMoving
-      ? 'idle'
-      : isSprinting
-        ? 'run'
-        : 'walk';
+    const animOut = animFsmRef.current.update({
+      horizontalSpeed: postSpeed,
+      verticalVelocity: 0,
+      grounded: avatarGameplayState.isGrounded,
+      isSprinting,
+      isAutoWalking: autoNavRef.current.isActive(),
+      dt: frameDt,
+    });
 
-    if (activeActionNameRef.current !== targetAction) {
-      const curAct = actionsRef.current[activeActionNameRef.current];
-      const nextAct = actionsRef.current[targetAction];
-      if (curAct && nextAct && curAct !== nextAct) {
-        nextAct.reset();
-        nextAct.crossFadeFrom(curAct, CROSSFADE_DURATION, true);
-        nextAct.play();
-        activeActionNameRef.current = targetAction;
-      }
-    }
+    animBlendRef.current?.apply(
+      animOut.clipKey,
+      animOut.timeScale,
+      animOut.crossfadeDuration
+    );
 
-    // 6. Dynamic Stride Timescale (Synchronizes leg stride frequency to ground velocity to eliminate foot sliding)
     if (isMoving) {
-      if (actionsRef.current.walk) {
-        actionsRef.current.walk.timeScale = Math.max(0.6, Math.min(1.5, postSpeed / WALK_SPEED));
-      }
-      if (actionsRef.current.run) {
-        actionsRef.current.run.timeScale = Math.max(0.7, Math.min(1.6, postSpeed / SPRINT_SPEED));
-      }
-
-      // Footstep Sound Cadence synchronized with locomotion speed
       const stepRate = isSprinting
         ? (postSpeed / SPRINT_SPEED) * 5.0
         : (postSpeed / WALK_SPEED) * 3.2;
@@ -933,7 +991,27 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     }
 
     // Update Skeletal Animation Mixer
-    mixerRef.current?.update(frameDt);
+    animBlendRef.current?.update(frameDt);
+    const animUpdateMs = parseFloat((performance.now() - animStart).toFixed(3));
+
+    // Sample character telemetry at ~2Hz
+    animTelemetryAccumRef.current += frameDt;
+    if (animTelemetryAccumRef.current >= 0.5) {
+      animTelemetryAccumRef.current = 0;
+      const prevChar = worldStore.getState().characterTelemetry;
+      worldStore.getState().setCharacterTelemetry({
+        activeState: animOut.state,
+        activeClip: getClipDisplayName(animOut.state),
+        isTransitioning: animOut.isTransitioning,
+        physicalSpeed: parseFloat(postSpeed.toFixed(2)),
+        playbackSpeed: animOut.timeScale,
+        grounded: avatarGameplayState.isGrounded,
+        headingDeg: Math.round((Math.atan2(quatRef.current.y, quatRef.current.w) * 2 * 180) / Math.PI),
+        lodTier: 'full',
+        animatedCount: prevChar.animatedCount,
+        updateMs: animUpdateMs,
+      });
+    }
   }); // Default priority: runs with frame loop, preserving R3F automatic scene render
 
   return (

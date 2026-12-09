@@ -1,4 +1,13 @@
 import { useSyncExternalStore } from 'react';
+import type { PhysicsBackend, PhysicsTelemetry } from '../engine/physics/PhysicsTypes';
+import type { NavigationBackend, NavigationTelemetry } from '../engine/navigation/NavigationTypes';
+import { createDefaultNavigationTelemetry } from '../engine/navigation/NavigationTelemetry';
+import type { CharacterTelemetry } from '../engine/character/CharacterTypes';
+import { createDefaultCharacterTelemetry } from '../engine/character/CharacterTelemetry';
+import type { AssetTelemetry } from '../engine/assets/AssetTypes';
+import { createDefaultAssetTelemetry } from '../engine/assets/AssetTelemetry';
+import type { TerrainTelemetry } from '../engine/terrain/TerrainTypes';
+import { createDefaultTerrainTelemetry } from '../engine/terrain/TerrainTelemetry';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -158,6 +167,25 @@ export interface WorldState {
   hqNearExit: boolean;
   hqHighlightedPanel: string | null;
   hqExpandedPanel: string | null;
+  physicsBackend: PhysicsBackend;
+  showPhysicsDebug: boolean;
+  physicsTelemetry: PhysicsTelemetry;
+  navigationBackend: NavigationBackend;
+  navigationTelemetry: NavigationTelemetry;
+  isAutoWalking: boolean;
+  characterTelemetry: CharacterTelemetry;
+  assetTelemetry: AssetTelemetry;
+  terrainTelemetry: TerrainTelemetry;
+  setPhysicsBackend: (backend: PhysicsBackend) => void;
+  togglePhysicsBackend: () => void;
+  togglePhysicsDebug: () => void;
+  setPhysicsTelemetry: (telemetry: Partial<PhysicsTelemetry>) => void;
+  setNavigationBackend: (backend: NavigationBackend) => void;
+  setNavigationTelemetry: (telemetry: Partial<NavigationTelemetry>) => void;
+  setIsAutoWalking: (walking: boolean) => void;
+  setCharacterTelemetry: (telemetry: Partial<CharacterTelemetry>) => void;
+  setAssetTelemetry: (telemetry: Partial<AssetTelemetry>) => void;
+  setTerrainTelemetry: (telemetry: Partial<TerrainTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -200,6 +228,7 @@ export interface WorldState {
   setHqNearExit: (near: boolean) => void;
   setHqHighlightedPanel: (id: string | null) => void;
   setHqExpandedPanel: (id: string | null) => void;
+  resetWorldSession: () => void;
 }
 
 type Listener = () => void;
@@ -238,6 +267,24 @@ let state: WorldState = {
   hqNearExit: false,
   hqHighlightedPanel: null,
   hqExpandedPanel: null,
+  physicsBackend: 'jolt',
+  showPhysicsDebug: false,
+  physicsTelemetry: {
+    backend: 'jolt',
+    status: 'idle',
+    wasmInitMs: 0,
+    stepMs: 0,
+    bodyCount: 0,
+    activeContacts: 0,
+    grounded: true,
+    errorMessage: null,
+  },
+  navigationBackend: 'recast',
+  navigationTelemetry: createDefaultNavigationTelemetry(),
+  isAutoWalking: false,
+  characterTelemetry: createDefaultCharacterTelemetry(),
+  assetTelemetry: createDefaultAssetTelemetry(),
+  terrainTelemetry: createDefaultTerrainTelemetry(),
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -316,6 +363,43 @@ let state: WorldState = {
   setHqNearExit: (hqNearExit) => update({ hqNearExit }),
   setHqHighlightedPanel: (hqHighlightedPanel) => update({ hqHighlightedPanel }),
   setHqExpandedPanel: (hqExpandedPanel) => update({ hqExpandedPanel }),
+  setPhysicsBackend: (physicsBackend) => update({ physicsBackend }),
+  togglePhysicsBackend: () =>
+    update({ physicsBackend: state.physicsBackend === 'jolt' ? 'legacy' : 'jolt' }),
+  togglePhysicsDebug: () => update({ showPhysicsDebug: !state.showPhysicsDebug }),
+  setPhysicsTelemetry: (partial) =>
+    update({ physicsTelemetry: { ...state.physicsTelemetry, ...partial } }),
+  setNavigationBackend: (navigationBackend) => update({ navigationBackend }),
+  setNavigationTelemetry: (partial) =>
+    update({ navigationTelemetry: { ...state.navigationTelemetry, ...partial } }),
+  setIsAutoWalking: (isAutoWalking) => update({ isAutoWalking }),
+  setCharacterTelemetry: (partial) =>
+    update({ characterTelemetry: { ...state.characterTelemetry, ...partial } }),
+  setAssetTelemetry: (partial) =>
+    update({ assetTelemetry: { ...state.assetTelemetry, ...partial } }),
+  setTerrainTelemetry: (partial) =>
+    update({ terrainTelemetry: { ...state.terrainTelemetry, ...partial } }),
+  resetWorldSession: () =>
+    update({
+      isSceneReady: false,
+      isAvatarReady: false,
+      isWorldRevealed: false,
+      isAvatarControlsEnabled: false,
+      isPointerLocked: false,
+      selectedLandmark: null,
+      hoveredLandmark: null,
+      activeLandmarkPrompt: null,
+      isInteracting: false,
+      hqInteriorPhase: 'outside',
+      activeInteriorBuilding: null,
+      hqDoorsOpen: false,
+      skillsDoorsOpen: false,
+      hqNearExit: false,
+      hqHighlightedPanel: null,
+      hqExpandedPanel: null,
+      showPhysicsDebug: false,
+      isAutoWalking: false,
+    }),
 };
 
 const listeners = new Set<Listener>();

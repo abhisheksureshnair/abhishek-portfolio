@@ -164,7 +164,7 @@ export const GithubUniverseView: React.FC<GithubUniverseViewProps> = ({
           </Link>
 
           <Link
-            href="/experience"
+            href="/world"
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-300 hover:text-white hover:bg-indigo-600/30 transition-all"
           >
             <Compass className="w-3.5 h-3.5 text-cyan-400" />
@@ -592,7 +592,7 @@ export const GithubUniverseView: React.FC<GithubUniverseViewProps> = ({
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
                 <Link
-                  href="/experience"
+                  href="/world"
                   className="px-6 py-3 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-600 text-white font-bold text-xs font-mono shadow-xl shadow-indigo-600/30 hover:scale-105 transition-all"
                 >
                   ENTER 3D DEVELOPER UNIVERSE ➔

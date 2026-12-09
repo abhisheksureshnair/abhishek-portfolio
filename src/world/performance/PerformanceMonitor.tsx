@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { useWorldStore, worldStore } from '../stores/worldStore';
 import { Activity, Minimize2, Maximize2 } from 'lucide-react';
+import { sharedAssetCache } from '../engine/assets/AssetCache';
+import { getMeshoptStatus } from '../engine/assets/MeshoptConfig';
+import { WORLD_ASSET_MANIFEST } from '../engine/assets/AssetManifest';
 
 /**
  * In-Canvas Three.js Telemetry Collector
@@ -91,6 +94,17 @@ export const PerformanceMetricsCollector: React.FC = () => {
         frameTimeMs,
       });
 
+      const cacheStats = sharedAssetCache.getStats();
+      const meshopt = getMeshoptStatus();
+      worldStore.getState().setAssetTelemetry({
+        loadedAssets: WORLD_ASSET_MANIFEST.length,
+        sharedGeometries: cacheStats.geometries,
+        sharedMaterials: cacheStats.materials,
+        sharedTextures: cacheStats.textures,
+        meshoptReady: meshopt.ready,
+        meshoptDecodeMs: meshopt.initMs,
+      });
+
       frameCountRef.current = 0;
       lastTimeRef.current = now;
     }
@@ -109,6 +123,16 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const qualityProfile = useWorldStore((s) => s.qualityProfile);
   const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
   const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
+  const physicsTelemetry = useWorldStore((s) => s.physicsTelemetry);
+  const showPhysicsDebug = useWorldStore((s) => s.showPhysicsDebug);
+  const togglePhysicsDebug = useWorldStore((s) => s.togglePhysicsDebug);
+  const togglePhysicsBackend = useWorldStore((s) => s.togglePhysicsBackend);
+  const navigationTelemetry = useWorldStore((s) => s.navigationTelemetry);
+  const showNavDebug = useWorldStore((s) => s.showNavDebug);
+  const toggleNavDebug = useWorldStore((s) => s.toggleNavDebug);
+  const characterTelemetry = useWorldStore((s) => s.characterTelemetry);
+  const assetTelemetry = useWorldStore((s) => s.assetTelemetry);
+  const terrainTelemetry = useWorldStore((s) => s.terrainTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -226,8 +250,94 @@ export const PerformanceMonitorHUD: React.FC = () => {
                 </span>
               </div>
             )}
+            <div className="flex justify-between items-center text-zinc-400 pt-1 border-t border-white/10">
+              <span>Physics:</span>
+              <span className="font-bold text-cyan-300">
+                {physicsTelemetry.backend.toUpperCase()} ({physicsTelemetry.bodyCount} bodies)
+              </span>
+            </div>
+            {physicsTelemetry.wasmInitMs > 0 && (
+              <div className="flex justify-between items-center text-zinc-400">
+                <span>WASM Init:</span>
+                <span className="font-bold text-zinc-200">{physicsTelemetry.wasmInitMs} ms</span>
+              </div>
+            )}
+            <div className="flex justify-between items-center text-zinc-400 pt-1 border-t border-white/10">
+              <span>Navigation:</span>
+              <span className="font-bold text-emerald-300">
+                {navigationTelemetry.backend.toUpperCase()} ({navigationTelemetry.polygonCount} polys)
+              </span>
+            </div>
+            {navigationTelemetry.navMeshGenMs > 0 && (
+              <div className="flex justify-between items-center text-zinc-400">
+                <span>NavMesh Gen:</span>
+                <span className="font-bold text-zinc-200">
+                  {navigationTelemetry.navMeshGenMs} ms (Q: {navigationTelemetry.queryCount})
+                </span>
+              </div>
+            )}
+            {process.env.NODE_ENV !== 'production' && (
+              <>
+                <div className="flex justify-between items-center text-zinc-400 pt-1 border-t border-white/10">
+                  <span>Character:</span>
+                  <span className="font-bold text-amber-300">
+                    {characterTelemetry.activeState.toUpperCase()} ({characterTelemetry.activeClip} ×{characterTelemetry.playbackSpeed})
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Animated NPCs:</span>
+                  <span className="font-bold text-zinc-200">
+                    {characterTelemetry.animatedCount} ({characterTelemetry.updateMs} ms)
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Asset Cache:</span>
+                  <span className="font-bold text-zinc-200">
+                    {assetTelemetry.sharedGeometries}G / {assetTelemetry.sharedMaterials}M ({assetTelemetry.meshoptReady ? 'Meshopt' : 'Raw'})
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Terrain:</span>
+                  <span className="font-bold text-emerald-300">
+                    {terrainTelemetry.chunkCount} chunks ({terrainTelemetry.triangleCount.toLocaleString()} tris, {terrainTelemetry.vegetationInstances} veg)
+                  </span>
+                </div>
+              </>
+            )}
+            {process.env.NODE_ENV !== 'production' && (
+              <div className="space-y-1.5 pt-1.5">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={togglePhysicsDebug}
+                    className={`flex-1 px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                      showPhysicsDebug
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {showPhysicsDebug ? 'Hide Colliders' : 'Show Colliders'}
+                  </button>
+                  <button
+                    onClick={togglePhysicsBackend}
+                    className="px-2 py-1 rounded text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300 hover:bg-white/10"
+                  >
+                    {physicsTelemetry.backend === 'jolt' ? 'Legacy Phys' : 'Jolt Phys'}
+                  </button>
+                </div>
+                <button
+                  onClick={toggleNavDebug}
+                  className={`w-full px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                    showNavDebug
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  {showNavDebug ? 'Hide NavMesh' : 'Show NavMesh'}
+                </button>
+              </div>
+            )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 2.10 Engine Telemetry
+              Phase 4.0.6 Engine Telemetry
             </div>
           </div>
         )}

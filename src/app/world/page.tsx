@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
-import { WorldScene } from '@/world/WorldScene';
+import { WorldPageClient } from '@/components/three-world/WorldPageClient';
 import { WorldLoadingFallback } from '@/world/loading/WorldLoadingScreen';
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default function WorldPage() {
   return (
     <Suspense fallback={<WorldLoadingFallback />}>
-      <WorldScene />
+      <WorldPageClient />
     </Suspense>
   );
 }
