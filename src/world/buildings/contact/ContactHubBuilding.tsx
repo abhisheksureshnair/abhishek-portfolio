@@ -9,6 +9,7 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface ContactHubBuildingProps {
   position?: [number, number, number];
@@ -100,16 +101,36 @@ export const ContactHubBuilding: React.FC<ContactHubBuildingProps> = ({
   }, []);
 
   // Foreground illuminated fiber-optic light spires in reflecting pool
-  const lightSpires = useMemo(() => {
-    const spires: [number, number, number, number][] = [];
+  const lightSpires = useMemo<BoxInstanceSpec[]>(() => {
+    const spires: BoxInstanceSpec[] = [];
     for (let i = 0; i < 28; i++) {
-      const sx = 2.0 + (i % 7) * 0.8 + (Math.sin(i * 3.7) * 0.3);
-      const sz = -8.2 - Math.floor(i / 7) * 0.7 + (Math.cos(i * 2.1) * 0.25);
+      const sx = 2.0 + (i % 7) * 0.8 + Math.sin(i * 3.7) * 0.3;
+      const sz = -8.2 - Math.floor(i / 7) * 0.7 + Math.cos(i * 2.1) * 0.25;
       const h = 0.6 + (Math.sin(i * 1.5) + 1.0) * 0.55;
-      spires.push([sx, 0.24 + h / 2, sz, h]);
+      spires.push({ position: [sx, 0.24 + h / 2, sz], scale: [0.02, h, 0.02] });
     }
     return spires;
   }, []);
+
+  const mullionInstances = useMemo<BoxInstanceSpec[]>(
+    () =>
+      mullionPositions.map((m) => ({
+        position: m.pos,
+        scale: [0.08, 19.8, 0.22],
+        rotation: [0, m.rotY, 0],
+      })),
+    [mullionPositions]
+  );
+
+  const archRibInstances = useMemo<BoxInstanceSpec[]>(
+    () =>
+      archRibs.map((rib) => ({
+        position: [rib.x - 3.2, rib.y - 5.8, rib.z + 4.5],
+        scale: [0.08, rib.height, 0.24],
+        rotation: [0, 0, rib.rotZ],
+      })),
+    [archRibs]
+  );
 
   return (
     <group
@@ -169,13 +190,8 @@ export const ContactHubBuilding: React.FC<ContactHubBuildingProps> = ({
         </mesh>
       </group>
 
-      {/* Field of Glowing Fiber-Optic Light Spires (In reflecting pool) */}
-      {lightSpires.map(([sx, sy, sz, h], idx) => (
-        <mesh key={`spire-${idx}`} position={[sx, sy, sz]}>
-          <cylinderGeometry args={[0.02, 0.02, h, 6]} />
-          <primitive object={materials.illuminatedSpire} attach="material" />
-        </mesh>
-      ))}
+      {/* Field of Glowing Fiber-Optic Light Spires (Instanced: 1 draw call instead of 28) */}
+      <InstancedCylinderBatch items={lightSpires} material={materials.illuminatedSpire} />
 
       {/* =========================================================================
           2. MAIN BUILDING STRUCTURE: 6-STOREY CURVED MASSING
@@ -217,13 +233,8 @@ export const ContactHubBuilding: React.FC<ContactHubBuildingProps> = ({
         <primitive object={materials.structuralGraphite} attach="material" />
       </mesh>
 
-      {/* Vertical Aluminum Facade Mullions (Giving architectural rhythm & elegance) */}
-      {mullionPositions.map((m, idx) => (
-        <mesh key={`mullion-${idx}`} position={m.pos} rotation={[0, m.rotY, 0]}>
-          <boxGeometry args={[0.08, 19.8, 0.22]} />
-          <primitive object={materials.mullionSilver} attach="material" />
-        </mesh>
-      ))}
+      {/* Vertical Aluminum Facade Mullions (Instanced: 1 draw call instead of 19) */}
+      <InstancedBoxBatch items={mullionInstances} material={materials.mullionSilver} />
 
       {/* =========================================================================
           3. MONUMENTAL SWEEPING VAULTED ARCHWAY / UNDERCROFT (REFERENCE PHOTO)
@@ -246,15 +257,8 @@ export const ContactHubBuilding: React.FC<ContactHubBuildingProps> = ({
           <primitive object={materials.shellInterior} attach="material" />
         </mesh>
 
-        {/* Parallel Glowing Architectural Ribs / Louvers (Warm-White / Violet illumination) */}
-        {archRibs.map((rib, idx) => (
-          <group key={`arch-rib-${idx}`} position={[rib.x - 3.2, rib.y - 5.8, rib.z + 4.5]} rotation={[0, 0, rib.rotZ]}>
-            <mesh>
-              <boxGeometry args={[0.08, rib.height, 0.24]} />
-              <primitive object={materials.archRibsWarmGlow} attach="material" />
-            </mesh>
-          </group>
-        ))}
+        {/* Parallel Glowing Architectural Ribs / Louvers (Instanced: 1 draw call instead of 14) */}
+        <InstancedBoxBatch items={archRibInstances} material={materials.archRibsWarmGlow} />
       </group>
 
       {/* =========================================================================

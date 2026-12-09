@@ -139,6 +139,13 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const streamingTelemetry = useWorldStore((s) => s.streamingTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
+  // Auto-hide telemetry on narrow/mobile viewports by default so 3D viewport stays unobstructed
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      worldStore.getState().setShowPerfMonitor(false);
+    }
+  }, []);
+
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
   useEffect(() => {
     if (hqInteriorPhase === 'inside') {
@@ -160,7 +167,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
   return (
     <aside
       aria-label="3D Engine Performance Diagnostics"
-      className="fixed bottom-4 right-4 z-30 font-mono text-xs select-none max-w-[calc(100vw-32px)]"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 font-mono text-xs select-none max-w-[calc(100vw-32px)]"
     >
       <div className="bg-zinc-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/60 text-zinc-300 w-60 sm:w-64 transition-all">
         {/* Header */}

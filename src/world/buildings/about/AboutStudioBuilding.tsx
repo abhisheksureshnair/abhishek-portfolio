@@ -9,6 +9,34 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
+
+const _aboutStepInstances: BoxInstanceSpec[] = [0, 1, 2].map((stepIdx) => ({
+  position: [0, 0.24 + stepIdx * 0.14, 11.2 + stepIdx * 0.4] as [number, number, number],
+  scale: [7.2, 0.14, 0.5] as [number, number, number],
+}));
+
+const _aboutTopRailInstances: BoxInstanceSpec[] = [
+  { position: [-7.2, 1.57, 10.9], scale: [6.8, 0.05, 0.06] },
+  { position: [7.2, 1.57, 10.9], scale: [6.8, 0.05, 0.06] },
+  { position: [-10.9, 1.57, 0], scale: [21.2, 0.05, 0.06], rotation: [0, Math.PI / 2, 0] },
+  { position: [10.9, 1.57, 0], scale: [21.2, 0.05, 0.06], rotation: [0, Math.PI / 2, 0] },
+];
+
+const _aboutStanchionInstances: BoxInstanceSpec[] = [
+  ...[-7.2, 7.2].flatMap((xOffset) =>
+    [-3.2, 0, 3.2].map((sX) => ({
+      position: [xOffset + sX, 1.1, 10.9] as [number, number, number],
+      scale: [0.025, 0.9, 0.025] as [number, number, number],
+    }))
+  ),
+  ...[-10.9, 10.9].flatMap((xPos) =>
+    [-9.5, -4.5, 0, 4.5, 9.5].map((sX) => ({
+      position: [xPos, 1.1, -sX] as [number, number, number],
+      scale: [0.025, 0.9, 0.025] as [number, number, number],
+    }))
+  ),
+];
 
 interface AboutStudioBuildingProps {
   position?: [number, number, number];
@@ -112,60 +140,27 @@ export const AboutStudioBuilding: React.FC<AboutStudioBuildingProps> = ({
           <primitive object={materials.limestonePodium} attach="material" />
         </mesh>
 
-        {/* Terraced Steps leading up to the South Main Entrance (Y = 0.24 to 0.65m) */}
-        {[0, 1, 2].map((stepIdx) => {
-          const stepY = 0.24 + stepIdx * 0.14;
-          const stepZ = 11.2 + stepIdx * 0.4;
-          return (
-            <mesh key={stepIdx} position={[0, stepY, stepZ]}>
-              <boxGeometry args={[7.2, 0.14, 0.5]} />
-              <primitive object={materials.limestonePodium} attach="material" />
-            </mesh>
-          );
-        })}
+        {/* Terraced Steps leading up to the South Main Entrance (Instanced) */}
+        <InstancedBoxBatch items={_aboutStepInstances} material={materials.limestonePodium} />
 
-        {/* Perimeter Wire-Mesh Guardrail along the Terrace Deck */}
-        {/* South Guardrail sections (flanking the central steps) */}
+        {/* Perimeter Wire-Mesh Guardrail Top Rails & Stanchions (Instanced: 2 draw calls instead of 20) */}
+        <InstancedBoxBatch items={_aboutTopRailInstances} material={materials.guardrailTopRail} />
+        <InstancedCylinderBatch items={_aboutStanchionInstances} material={materials.guardrailTopRail} />
+
+        {/* South Guardrail Mesh Infill */}
         {[-7.2, 7.2].map((xOffset, idx) => (
-          <group key={idx} position={[xOffset, 0.65, 10.9]}>
-            {/* Mesh infill */}
-            <mesh position={[0, 0.45, 0]}>
-              <planeGeometry args={[6.8, 0.9]} />
-              <primitive object={materials.guardrailMesh} attach="material" />
-            </mesh>
-            {/* Top handrail */}
-            <mesh position={[0, 0.92, 0]}>
-              <boxGeometry args={[6.8, 0.05, 0.06]} />
-              <primitive object={materials.guardrailTopRail} attach="material" />
-            </mesh>
-            {/* Stanchions */}
-            {[-3.2, 0, 3.2].map((sX, sIdx) => (
-              <mesh key={sIdx} position={[sX, 0.45, 0]}>
-                <cylinderGeometry args={[0.025, 0.025, 0.9, 8]} />
-                <primitive object={materials.guardrailTopRail} attach="material" />
-              </mesh>
-            ))}
-          </group>
+          <mesh key={idx} position={[xOffset, 1.1, 10.9]}>
+            <planeGeometry args={[6.8, 0.9]} />
+            <primitive object={materials.guardrailMesh} attach="material" />
+          </mesh>
         ))}
 
-        {/* East & West Perimeter Guardrails */}
+        {/* East & West Guardrail Mesh Infill */}
         {[-10.9, 10.9].map((xPos, idx) => (
-          <group key={idx} position={[xPos, 0.65, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <mesh position={[0, 0.45, 0]}>
-              <planeGeometry args={[21.2, 0.9]} />
-              <primitive object={materials.guardrailMesh} attach="material" />
-            </mesh>
-            <mesh position={[0, 0.92, 0]}>
-              <boxGeometry args={[21.2, 0.05, 0.06]} />
-              <primitive object={materials.guardrailTopRail} attach="material" />
-            </mesh>
-            {[-9.5, -4.5, 0, 4.5, 9.5].map((sX, sIdx) => (
-              <mesh key={sIdx} position={[sX, 0.45, 0]}>
-                <cylinderGeometry args={[0.025, 0.025, 0.9, 8]} />
-                <primitive object={materials.guardrailTopRail} attach="material" />
-              </mesh>
-            ))}
-          </group>
+          <mesh key={idx} position={[xPos, 1.1, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[21.2, 0.9]} />
+            <primitive object={materials.guardrailMesh} attach="material" />
+          </mesh>
         ))}
       </group>
 

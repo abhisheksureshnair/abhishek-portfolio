@@ -12,9 +12,11 @@ export const WORLD_ASSET_MANIFEST: readonly AssetManifestEntry[] = [
     activeInWorld: true,
     sizeBytes: 537568,
     compressedWith: 'meshopt',
-    license: 'MIT (Three.js repo); derived from Adobe Mixamo Vanguard — verify/replace before commercial redistribution',
+    license:
+      'UNRESOLVED_COMMERCIAL_REDISTRIBUTION: Three.js MIT wrapper; mesh/rig/clips derived from Adobe Mixamo Vanguard — replace with verified CC0 or custom GLB before commercial public redistribution',
     source: 'https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Soldier.glb',
-    notes: 'Optimized from 2,160,468 bytes -> 933,352 bytes (WebP) -> 537,568 bytes (Meshopt + WebP).',
+    notes:
+      'Optimized 2,160,468 -> 537,568 bytes (Meshopt + WebP). Replacement target: CC0 Quaternius/project-owned casual male developer GLB (<15k tris, <1 MB, 1.75m, Idle/Walk/Run/Sprint).',
   },
   {
     id: 'character-developer-diffuse',

@@ -40,6 +40,13 @@ const nextConfig: NextConfig = {
           { key: 'Content-Disposition', value: 'attachment; filename="Abhishek_S_Nair_Resume.pdf"' },
         ],
       },
+      // Immutable caching for 3D GLB models and textures
+      {
+        source: '/models/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
     ];
   },
 

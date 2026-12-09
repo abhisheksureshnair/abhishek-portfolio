@@ -254,7 +254,9 @@ export const CityMinimapHUD: React.FC = () => {
   const [selectedWaypoint, setSelectedWaypoint] = useState<MinimapBuildingMarker | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [distanceMeters, setDistanceMeters] = useState<number>(0);
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth < 640
+  );
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [mapZoom, setMapZoom] = useState<number>(1.0);
   const [mapPan, setMapPan] = useState<{ x: number; z: number }>({ x: 0, z: 0 });
@@ -763,7 +765,7 @@ export const CityMinimapHUD: React.FC = () => {
       {/* Top-Right Compact GTA-Style Minimap */}
       {!isInteracting && hqExpandedPanel === null && isSceneReady && isWorldRevealed && (
         <div
-          className="fixed top-3 right-3 sm:top-4 sm:right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto select-none"
+          className="fixed top-14 right-3 sm:top-4 sm:right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto select-none"
           onClick={(e) => e.stopPropagation()}
         >
           {isCollapsed ? (
@@ -796,7 +798,7 @@ export const CityMinimapHUD: React.FC = () => {
                 ref={miniCanvasRef}
                 width={216}
                 height={216}
-                className="w-[156px] h-[156px] sm:w-[216px] sm:h-[216px] block cursor-pointer"
+                className="w-[132px] h-[132px] sm:w-[216px] sm:h-[216px] block cursor-pointer"
                 onClick={openExpandedMap}
                 title="Click to Expand Full City Map [M]"
               />
