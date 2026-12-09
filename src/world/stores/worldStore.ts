@@ -4,6 +4,8 @@ import type { NavigationBackend, NavigationTelemetry } from '../engine/navigatio
 import { createDefaultNavigationTelemetry } from '../engine/navigation/NavigationTelemetry';
 import type { CharacterTelemetry } from '../engine/character/CharacterTypes';
 import { createDefaultCharacterTelemetry } from '../engine/character/CharacterTelemetry';
+import type { AssetTelemetry } from '../engine/assets/AssetTypes';
+import { createDefaultAssetTelemetry } from '../engine/assets/AssetTelemetry';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -170,6 +172,7 @@ export interface WorldState {
   navigationTelemetry: NavigationTelemetry;
   isAutoWalking: boolean;
   characterTelemetry: CharacterTelemetry;
+  assetTelemetry: AssetTelemetry;
   setPhysicsBackend: (backend: PhysicsBackend) => void;
   togglePhysicsBackend: () => void;
   togglePhysicsDebug: () => void;
@@ -178,6 +181,7 @@ export interface WorldState {
   setNavigationTelemetry: (telemetry: Partial<NavigationTelemetry>) => void;
   setIsAutoWalking: (walking: boolean) => void;
   setCharacterTelemetry: (telemetry: Partial<CharacterTelemetry>) => void;
+  setAssetTelemetry: (telemetry: Partial<AssetTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -275,6 +279,7 @@ let state: WorldState = {
   navigationTelemetry: createDefaultNavigationTelemetry(),
   isAutoWalking: false,
   characterTelemetry: createDefaultCharacterTelemetry(),
+  assetTelemetry: createDefaultAssetTelemetry(),
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -365,6 +370,8 @@ let state: WorldState = {
   setIsAutoWalking: (isAutoWalking) => update({ isAutoWalking }),
   setCharacterTelemetry: (partial) =>
     update({ characterTelemetry: { ...state.characterTelemetry, ...partial } }),
+  setAssetTelemetry: (partial) =>
+    update({ assetTelemetry: { ...state.assetTelemetry, ...partial } }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,

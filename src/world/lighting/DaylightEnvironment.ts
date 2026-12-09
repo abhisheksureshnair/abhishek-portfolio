@@ -93,5 +93,6 @@ export function applyDaylightEnvironment(gl: THREE.WebGLRenderer, scene: THREE.S
   pmremGenerator.compileEquirectangularShader();
   const envMap = pmremGenerator.fromEquirectangular(equirect).texture;
   scene.environment = envMap;
+  scene.environmentIntensity = 0.85;
   pmremGenerator.dispose();
 }

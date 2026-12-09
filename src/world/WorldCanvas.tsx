@@ -9,6 +9,9 @@ import { WorldPhysics } from './physics/WorldPhysics';
 import { NavigationWorldProvider } from './engine/navigation/NavigationWorldProvider';
 import { NavigationDebugRenderer } from './engine/navigation/NavigationDebugRenderer';
 import { PedestrianCrowd } from './engine/character/PedestrianCrowd';
+import { preloadCorePBRMaterials } from './engine/assets/MaterialRegistry';
+import { sharedAssetCache } from './engine/assets/AssetCache';
+import { ensureMeshoptDecoder } from './engine/assets/MeshoptConfig';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -79,11 +82,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   const glCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    ensureMeshoptDecoder();
+    preloadCorePBRMaterials();
     return () => {
       if (glCleanupRef.current) {
         glCleanupRef.current();
         glCleanupRef.current = null;
       }
+      sharedAssetCache.disposeAll();
     };
   }, []);
 

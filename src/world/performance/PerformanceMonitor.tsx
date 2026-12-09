@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { useWorldStore, worldStore } from '../stores/worldStore';
 import { Activity, Minimize2, Maximize2 } from 'lucide-react';
+import { sharedAssetCache } from '../engine/assets/AssetCache';
+import { getMeshoptStatus } from '../engine/assets/MeshoptConfig';
+import { WORLD_ASSET_MANIFEST } from '../engine/assets/AssetManifest';
 
 /**
  * In-Canvas Three.js Telemetry Collector
@@ -91,6 +94,17 @@ export const PerformanceMetricsCollector: React.FC = () => {
         frameTimeMs,
       });
 
+      const cacheStats = sharedAssetCache.getStats();
+      const meshopt = getMeshoptStatus();
+      worldStore.getState().setAssetTelemetry({
+        loadedAssets: WORLD_ASSET_MANIFEST.length,
+        sharedGeometries: cacheStats.geometries,
+        sharedMaterials: cacheStats.materials,
+        sharedTextures: cacheStats.textures,
+        meshoptReady: meshopt.ready,
+        meshoptDecodeMs: meshopt.initMs,
+      });
+
       frameCountRef.current = 0;
       lastTimeRef.current = now;
     }
@@ -117,6 +131,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const showNavDebug = useWorldStore((s) => s.showNavDebug);
   const toggleNavDebug = useWorldStore((s) => s.toggleNavDebug);
   const characterTelemetry = useWorldStore((s) => s.characterTelemetry);
+  const assetTelemetry = useWorldStore((s) => s.assetTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -274,6 +289,12 @@ export const PerformanceMonitorHUD: React.FC = () => {
                     {characterTelemetry.animatedCount} ({characterTelemetry.updateMs} ms)
                   </span>
                 </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Asset Cache:</span>
+                  <span className="font-bold text-zinc-200">
+                    {assetTelemetry.sharedGeometries}G / {assetTelemetry.sharedMaterials}M ({assetTelemetry.meshoptReady ? 'Meshopt' : 'Raw'})
+                  </span>
+                </div>
               </>
             )}
             {process.env.NODE_ENV !== 'production' && (
@@ -309,7 +330,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.4 Engine Telemetry
+              Phase 4.0.5 Engine Telemetry
             </div>
           </div>
         )}

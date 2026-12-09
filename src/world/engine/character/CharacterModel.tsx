@@ -10,8 +10,10 @@ import {
   resolveCharacterClips,
 } from './CharacterAnimationRegistry';
 import { CharacterLODTier } from './CharacterTypes';
+import { attachMeshoptToLoader, ensureMeshoptDecoder } from '../assets/MeshoptConfig';
 
-useGLTF.preload(CHARACTER_ASSET_MANIFEST.playerModelPath);
+ensureMeshoptDecoder();
+useGLTF.preload(CHARACTER_ASSET_MANIFEST.playerModelPath, false, true, attachMeshoptToLoader);
 useTexture.preload(CHARACTER_ASSET_MANIFEST.playerDiffusePath);
 
 let cachedDeveloperMaterial: THREE.MeshStandardMaterial | null = null;
@@ -67,7 +69,12 @@ export function useSharedCharacterRig(options: {
   onReady?: () => void;
 }): LoadedCharacterInstance {
   const { variantIndex = 0, isPlayer = true, lodTier = 'full', onReady } = options;
-  const { scene, animations } = useGLTF(CHARACTER_ASSET_MANIFEST.playerModelPath);
+  const { scene, animations } = useGLTF(
+    CHARACTER_ASSET_MANIFEST.playerModelPath,
+    false,
+    true,
+    attachMeshoptToLoader
+  );
   const diffuseMap = useTexture(CHARACTER_ASSET_MANIFEST.playerDiffusePath);
 
   const clips = useMemo(() => resolveCharacterClips(animations), [animations]);
