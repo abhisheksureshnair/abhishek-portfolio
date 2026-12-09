@@ -8,6 +8,7 @@ import { WorldLighting } from './lighting/WorldLighting';
 import { WorldPhysics } from './physics/WorldPhysics';
 import { NavigationWorldProvider } from './engine/navigation/NavigationWorldProvider';
 import { NavigationDebugRenderer } from './engine/navigation/NavigationDebugRenderer';
+import { PedestrianCrowd } from './engine/character/PedestrianCrowd';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -232,7 +233,17 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               avatarPosRef={avatarPosRef}
               avatarQuatRef={avatarQuatRef}
             />
+
+            {/* 6. Active Camera Controller (Orbit vs Story Ground vs Avatar Third-Person) */}
+            {cameraMode === 'avatar' ? (
+              <ThirdPersonCamera avatarPosRef={avatarPosRef} avatarQuatRef={avatarQuatRef} />
+            ) : cameraMode === 'story' ? (
+              <StoryCamera />
+            ) : (
+              <OrbitCamera />
+            )}
           </WorldPhysics>
+          <PedestrianCrowd />
           <NavigationDebugRenderer />
         </NavigationWorldProvider>
 
@@ -304,15 +315,6 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
         {/* 5l. Phase 3.0.2 Playable Boundary Visual Debug (Dev toggle only) */}
         <PlayableBoundaryDebug />
-
-        {/* 6. Active Camera Controller (Orbit vs Story Ground vs Avatar Third-Person) */}
-        {cameraMode === 'avatar' ? (
-          <ThirdPersonCamera avatarPosRef={avatarPosRef} avatarQuatRef={avatarQuatRef} />
-        ) : cameraMode === 'story' ? (
-          <StoryCamera />
-        ) : (
-          <OrbitCamera />
-        )}
 
         {/* 7. Autonomous Vehicle & Pedestrian Navigation Debug Overlay + Active 3D Waypoint Guide */}
         <NavigationDebugOverlay />

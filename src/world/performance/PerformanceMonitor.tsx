@@ -116,6 +116,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const navigationTelemetry = useWorldStore((s) => s.navigationTelemetry);
   const showNavDebug = useWorldStore((s) => s.showNavDebug);
   const toggleNavDebug = useWorldStore((s) => s.toggleNavDebug);
+  const characterTelemetry = useWorldStore((s) => s.characterTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -260,6 +261,22 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             {process.env.NODE_ENV !== 'production' && (
+              <>
+                <div className="flex justify-between items-center text-zinc-400 pt-1 border-t border-white/10">
+                  <span>Character:</span>
+                  <span className="font-bold text-amber-300">
+                    {characterTelemetry.activeState.toUpperCase()} ({characterTelemetry.activeClip} ×{characterTelemetry.playbackSpeed})
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Animated NPCs:</span>
+                  <span className="font-bold text-zinc-200">
+                    {characterTelemetry.animatedCount} ({characterTelemetry.updateMs} ms)
+                  </span>
+                </div>
+              </>
+            )}
+            {process.env.NODE_ENV !== 'production' && (
               <div className="space-y-1.5 pt-1.5">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -292,7 +309,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.3 Engine Telemetry
+              Phase 4.0.4 Engine Telemetry
             </div>
           </div>
         )}

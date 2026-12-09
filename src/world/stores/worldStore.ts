@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { PhysicsBackend, PhysicsTelemetry } from '../engine/physics/PhysicsTypes';
 import type { NavigationBackend, NavigationTelemetry } from '../engine/navigation/NavigationTypes';
 import { createDefaultNavigationTelemetry } from '../engine/navigation/NavigationTelemetry';
+import type { CharacterTelemetry } from '../engine/character/CharacterTypes';
+import { createDefaultCharacterTelemetry } from '../engine/character/CharacterTelemetry';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -167,6 +169,7 @@ export interface WorldState {
   navigationBackend: NavigationBackend;
   navigationTelemetry: NavigationTelemetry;
   isAutoWalking: boolean;
+  characterTelemetry: CharacterTelemetry;
   setPhysicsBackend: (backend: PhysicsBackend) => void;
   togglePhysicsBackend: () => void;
   togglePhysicsDebug: () => void;
@@ -174,6 +177,7 @@ export interface WorldState {
   setNavigationBackend: (backend: NavigationBackend) => void;
   setNavigationTelemetry: (telemetry: Partial<NavigationTelemetry>) => void;
   setIsAutoWalking: (walking: boolean) => void;
+  setCharacterTelemetry: (telemetry: Partial<CharacterTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -270,6 +274,7 @@ let state: WorldState = {
   navigationBackend: 'recast',
   navigationTelemetry: createDefaultNavigationTelemetry(),
   isAutoWalking: false,
+  characterTelemetry: createDefaultCharacterTelemetry(),
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -358,6 +363,8 @@ let state: WorldState = {
   setNavigationTelemetry: (partial) =>
     update({ navigationTelemetry: { ...state.navigationTelemetry, ...partial } }),
   setIsAutoWalking: (isAutoWalking) => update({ isAutoWalking }),
+  setCharacterTelemetry: (partial) =>
+    update({ characterTelemetry: { ...state.characterTelemetry, ...partial } }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,
