@@ -85,6 +85,10 @@ export class PhysicsBodyRegistry {
     return this.indexToId.get(indexAndSeq) ?? null;
   }
 
+  public getLayerById(id: string): number | null {
+    return this.bodies.get(id)?.descriptor.layer ?? null;
+  }
+
   public getAllDescriptors(): PhysicsBodyDescriptor[] {
     return Array.from(this.bodies.values(), (e) => e.descriptor);
   }

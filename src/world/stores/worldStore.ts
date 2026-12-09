@@ -254,7 +254,7 @@ let state: WorldState = {
   selectedPlotId: null,
   selectedLandmark: null,
   hoveredLandmark: null,
-  showPerfMonitor: true,
+  showPerfMonitor: process.env.NODE_ENV !== 'production',
   showNavDebug: false,
   showCollisionDebug: false,
   stuckRecoveryAvailable: false,

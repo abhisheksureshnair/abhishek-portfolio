@@ -55,6 +55,7 @@ export class AvatarGameplayState {
   public activeKeysSummary: string = 'none';
   public webglContextLost: boolean = false;
   public freezeDiagnosis: string = 'OK';
+  public cameraObstructed: boolean = false;
 
   /**
    * Initialize camera directly behind the avatar on spawn or mode reset.

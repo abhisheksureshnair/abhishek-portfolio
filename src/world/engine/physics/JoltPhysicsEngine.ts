@@ -114,7 +114,6 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
       }
     }
     this.chunkBodies.set(chunkId, existing);
-    this.physicsSystem?.OptimizeBroadPhase();
   }
 
   public removeChunkBodies(chunkId: string): number {
@@ -137,6 +136,10 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
       total += ids.length;
     }
     return total;
+  }
+
+  public getCollisionLayerById(id: string | null): number | null {
+    return id && this.registry ? this.registry.getLayerById(id) : null;
   }
 
   /**

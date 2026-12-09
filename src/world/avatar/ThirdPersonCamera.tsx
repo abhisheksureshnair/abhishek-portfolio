@@ -501,6 +501,7 @@ export const ThirdPersonCamera: React.FC<ThirdPersonCameraProps> = ({
 
     // Camera Building Occlusion Avoidance (Raymarch from look-target toward camera)
     const maxClearDistance = computeClearDistance(_camLookTarget, unitOffsetX, unitOffsetZ, targetDist);
+    avatarGameplayState.cameraObstructed = maxClearDistance < targetDist - 0.1;
 
     // Smooth distance damping
     distanceRef.current += (maxClearDistance - distanceRef.current) * Math.min(1.0, 12.0 * dt);

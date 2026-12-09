@@ -45,6 +45,7 @@ const CivilianActor: React.FC<CivilianActorProps> = ({ agent }) => {
   const preset = useMemo(() => getCivilianPreset(agent.presetIndex), [agent.presetIndex]);
   const animClockRef = useRef<number>(agent.phaseOffset);
   const accumRef = useRef<number>(0);
+  const [simplified, setSimplified] = React.useState(false);
 
   useFrame((_, delta) => {
     const group = groupRef.current;
@@ -60,9 +61,14 @@ const CivilianActor: React.FC<CivilianActorProps> = ({ agent }) => {
       agent.z - avatarGameplayState.posZ
     );
 
-    if (distToPlayer > 72) {
+    if (distToPlayer > 55) {
       group.visible = false;
       return;
+    }
+    if (distToPlayer > 30 && !simplified) {
+      setSimplified(true);
+    } else if (distToPlayer < 26 && simplified) {
+      setSimplified(false);
     }
 
     group.visible = true;
@@ -99,7 +105,7 @@ const CivilianActor: React.FC<CivilianActorProps> = ({ agent }) => {
 
   return (
     <group ref={groupRef} position={[agent.x, agent.y, agent.z]}>
-      <CivilianModel preset={preset} rigRefs={rigRefs} />
+      <CivilianModel preset={preset} rigRefs={rigRefs} simplified={simplified} />
     </group>
   );
 };

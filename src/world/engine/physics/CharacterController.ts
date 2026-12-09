@@ -156,6 +156,7 @@ export class JoltCharacterController {
         isBlocked: false,
         contactCount: 0,
         colliderId: null,
+        colliderLayer: null,
         contactX: 0,
         contactY: 0,
         contactZ: 0,
@@ -198,6 +199,7 @@ export class JoltCharacterController {
     const contactCount = contacts.size();
     let isBlocked = false;
     let colliderId: string | null = null;
+    let colliderLayer: number | null = null;
     let contactX = 0;
     let contactY = 0;
     let contactZ = 0;
@@ -219,6 +221,7 @@ export class JoltCharacterController {
         contactY = c.mPosition.GetY();
         contactZ = c.mPosition.GetZ();
         colliderId = registry.getIdByBodyIndex(c.mBodyB.GetIndexAndSequenceNumber());
+        colliderLayer = this.engine.getCollisionLayerById(colliderId);
         break;
       }
     }
@@ -234,6 +237,7 @@ export class JoltCharacterController {
       isBlocked,
       contactCount,
       colliderId,
+      colliderLayer,
       contactX,
       contactY,
       contactZ,

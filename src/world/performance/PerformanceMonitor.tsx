@@ -137,7 +137,9 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const vfxEnabled = useWorldStore((s) => s.vfxEnabled);
   const toggleVfxEnabled = useWorldStore((s) => s.toggleVfxEnabled);
   const streamingTelemetry = useWorldStore((s) => s.streamingTelemetry);
-  const [isMinimized, setIsMinimized] = useState<boolean>(false);
+  const [isMinimized, setIsMinimized] = useState<boolean>(
+    () => process.env.NODE_ENV === 'production'
+  );
 
   // Auto-hide telemetry on narrow/mobile viewports by default and on resize so 3D viewport stays unobstructed
   useEffect(() => {
@@ -175,7 +177,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
       aria-label="3D Engine Performance Diagnostics"
       className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 font-mono text-xs select-none max-w-[calc(100vw-32px)]"
     >
-      <div className="bg-zinc-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/60 text-zinc-300 w-60 sm:w-64 transition-all">
+      <div className="bg-zinc-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/60 text-zinc-300 w-60 sm:w-64 max-h-[calc(100vh-320px)] overflow-y-auto transition-all">
         {/* Header */}
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
           <div className="flex items-center gap-2">
@@ -390,7 +392,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.11 Engine Telemetry
+              Phase 4.0.12 Engine Telemetry
             </div>
           </div>
         )}

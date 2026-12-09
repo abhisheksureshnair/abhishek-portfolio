@@ -167,13 +167,14 @@ export class PedestrianNavSystem {
     }
   }
 
-  private pickNextNeighbor(currentId: string, prevId: string): string {
+  private pickNextNeighbor(currentId: string, prevId: string, allowCrosswalk = true): string {
     const node = this.graph.nodes.get(currentId);
     if (!node || node.neighbors.length === 0) return currentId;
 
     const valid = node.neighbors.filter((nid) => {
       const n = this.graph.nodes.get(nid);
-      return n && n.type !== 'entrance' && this.edgeLookup.has(`${currentId}__${nid}`);
+      const edge = this.edgeLookup.get(`${currentId}__${nid}`);
+      return n && n.type !== 'entrance' && edge && (allowCrosswalk || !edge.isCrosswalk);
     });
     if (valid.length === 0) return currentId;
 
@@ -262,9 +263,23 @@ export class PedestrianNavSystem {
         if (a.curbWaitTimer >= 0.45) {
           a.crossingState = 'CHECK_CROSSING';
           const clear = this.isCrossingClear(fromNode, toNode, vehicles);
-          // Bounded 2.5s timeout prevents deadlock
-          if (clear || a.curbWaitTimer >= 2.5) {
+          if (clear) {
             a.crossingState = 'CROSS_ROAD';
+            a.curbWaitTimer = 0;
+          } else if (a.curbWaitTimer >= 2.5) {
+            // A timeout never grants permission to enter the road. Reroute only when
+            // a connected sidewalk edge exists; otherwise keep waiting at the curb.
+            const altId = this.pickNextNeighbor(a.currentNodeId, a.targetNodeId, false);
+            const altEdge = altId !== a.currentNodeId
+              ? this.edgeLookup.get(`${a.currentNodeId}__${altId}`)
+              : undefined;
+            if (altEdge && !altEdge.isCrosswalk) {
+              a.targetNodeId = altId;
+              a.currentEdge = altEdge;
+              a.crossingState = 'CONTINUE_WALKING';
+            } else {
+              a.crossingState = 'WAIT_AT_CURB';
+            }
             a.curbWaitTimer = 0;
           }
         }
@@ -310,11 +325,13 @@ export class PedestrianNavSystem {
       const pdx = a.x - playerX;
       const pdz = a.z - playerZ;
       const pDist = Math.hypot(pdx, pdz);
-      if (pDist < 2.4 && pDist > 0.001) {
-        const toPlayerDot = (-pdx / pDist) * dirX + (-pdz / pDist) * dirZ;
+      if (pDist < 2.4) {
+        const toPlayerDot = pDist > 0.001
+          ? (-pdx / pDist) * dirX + (-pdz / pDist) * dirZ
+          : 1;
         if (toPlayerDot > 0.2) {
           avoiding = true;
-          if (pDist < 1.05) {
+          if (pDist < 1.05 || pDist <= 0.001) {
             // Player directly blocking sidewalk path: slow down / stop politely
             desiredSpeed = 0;
             a.blockedByPlayer = true;
@@ -322,8 +339,10 @@ export class PedestrianNavSystem {
             desiredSpeed *= 0.65;
             // Steer laterally around player
             const sideSign = pdx * dirZ - pdz * dirX >= 0 ? 1 : -1;
-            dirX += -dirZ * sideSign * 0.65;
-            dirZ += dirX * sideSign * 0.65;
+            const lateralX = -dirZ * sideSign;
+            const lateralZ = dirX * sideSign;
+            dirX += lateralX * 0.65;
+            dirZ += lateralZ * 0.65;
           }
         }
       }

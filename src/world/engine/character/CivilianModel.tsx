@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { CivilianPreset } from './CivilianAppearance';
 import { sharedAssetCache } from '../assets/AssetCache';
 
-// Shared unit geometries across all civilian NPCs (0 per-NPC geometry allocations)
-const _boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const _sphereGeo = new THREE.SphereGeometry(0.5, 10, 8);
-const _cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+// Smooth shared humanoid unit geometries (no blocky cubes, zero per-NPC allocation)
+const _capsuleGeo = new THREE.CapsuleGeometry(0.5, 0.7, 6, 12);
+const _sphereGeo = new THREE.SphereGeometry(0.5, 12, 10);
+const _cylGeo = new THREE.CylinderGeometry(0.45, 0.5, 1, 10);
 
-function getCachedMat(key: string, color: string, roughness = 0.72, metalness = 0.05): THREE.MeshStandardMaterial {
+function getCachedMat(key: string, color: string, roughness = 0.72, metalness = 0.04): THREE.MeshStandardMaterial {
   return sharedAssetCache.getOrCreateMaterial(`civ:${key}:${color}`, () =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness })
   );
@@ -32,8 +32,9 @@ interface CivilianModelProps {
 }
 
 /**
- * Project-owned articulated procedural civilian character (~350-450 triangles).
- * Uses shared unit geometries and cached PBR materials; zero Soldier.glb cloning.
+ * Smooth-proportioned project-owned procedural civilian character fallback.
+ * Uses CapsuleGeometry/SphereGeometry humanoid silhouettes and 3-mesh distant LOD
+ * while external CC0 Quaternius GLBs are pending manual download.
  */
 export const CivilianModel: React.FC<CivilianModelProps> = ({
   preset,
@@ -42,98 +43,126 @@ export const CivilianModel: React.FC<CivilianModelProps> = ({
 }) => {
   const mats = useMemo(
     () => ({
-      skin: getCachedMat('skin', preset.skinColor, 0.75, 0.02),
-      hair: getCachedMat('hair', preset.hairColor, 0.85, 0.02),
-      top: getCachedMat('top', preset.topColor, 0.68, 0.06),
+      skin: getCachedMat('skin', preset.skinColor, 0.74, 0.02),
+      hair: getCachedMat('hair', preset.hairColor, 0.84, 0.02),
+      top: getCachedMat('top', preset.topColor, 0.66, 0.05),
       bottom: getCachedMat('bottom', preset.bottomColor, 0.78, 0.04),
-      shoe: getCachedMat('shoe', preset.shoeColor, 0.6, 0.1),
-      bag: getCachedMat('bag', preset.accessory === 'briefcase' ? '#451a03' : '#1e293b', 0.65, 0.15),
+      shoe: getCachedMat('shoe', preset.shoeColor, 0.58, 0.08),
+      bag: getCachedMat('bag', preset.accessory === 'briefcase' ? '#451a03' : '#1e293b', 0.64, 0.14),
     }),
     [preset]
   );
 
   const wScale = preset.shoulderScale;
 
+  if (simplified) {
+    return (
+      <group scale={[1, preset.heightScale, 1]}>
+        <group ref={rigRefs.torso} position={[0, 0.88, 0]}>
+          <mesh geometry={_capsuleGeo} material={mats.top} position={[0, 0.25, 0]} scale={[0.36 * wScale, 0.34, 0.21]} />
+          <group ref={rigRefs.head} position={[0, 0.58, 0]}>
+            <mesh geometry={_sphereGeo} material={mats.skin} position={[0, 0.11, 0]} scale={[0.2, 0.23, 0.21]} />
+          </group>
+        </group>
+        <mesh geometry={_capsuleGeo} material={mats.bottom} position={[0, 0.44, 0]} scale={[0.28 * wScale, 0.5, 0.18]} />
+      </group>
+    );
+  }
+
   return (
     <group scale={[1, preset.heightScale, 1]}>
-      {/* Torso + Head + Arms */}
       <group ref={rigRefs.torso} position={[0, 0.88, 0]}>
-        {/* Upper Torso */}
+        {/* Sculpted Ribcage & Shoulders */}
         <mesh
-          geometry={_boxGeo}
+          geometry={_capsuleGeo}
           material={mats.top}
-          position={[0, 0.25, 0]}
-          scale={[0.38 * wScale, 0.5, 0.22]}
-          castShadow={!simplified}
+          position={[0, 0.28, 0]}
+          scale={[0.37 * wScale, 0.34, 0.21]}
+          castShadow
         />
-        {/* Pelvis / Belt */}
+        {/* Tapered Waist & Hips */}
         <mesh
-          geometry={_boxGeo}
+          geometry={_capsuleGeo}
           material={mats.bottom}
-          position={[0, -0.04, 0]}
-          scale={[0.34 * wScale, 0.12, 0.21]}
+          position={[0, 0.02, 0]}
+          scale={[0.32 * wScale, 0.16, 0.2]}
         />
+        {/* Neck */}
+        <mesh geometry={_cylGeo} material={mats.skin} position={[0, 0.54, 0]} scale={[0.1, 0.1, 0.1]} />
 
         {/* Optional Backpack */}
-        {!simplified && preset.accessory === 'backpack' && (
+        {preset.accessory === 'backpack' && (
           <mesh
-            geometry={_boxGeo}
+            geometry={_capsuleGeo}
             material={mats.bag}
-            position={[0, 0.26, -0.17]}
-            scale={[0.26, 0.34, 0.13]}
+            position={[0, 0.27, -0.15]}
+            scale={[0.24, 0.22, 0.12]}
             castShadow
           />
         )}
 
-        {/* Head & Hair */}
-        <group ref={rigRefs.head} position={[0, 0.56, 0]}>
-          <mesh geometry={_sphereGeo} material={mats.skin} position={[0, 0.12, 0]} scale={[0.21, 0.23, 0.22]} />
-          {/* Hair Cap */}
-          <mesh geometry={_sphereGeo} material={mats.hair} position={[0, 0.16, -0.01]} scale={[0.225, 0.19, 0.23]} />
+        {/* Head, Facial Silhouette & Hair */}
+        <group ref={rigRefs.head} position={[0, 0.58, 0]}>
+          <mesh geometry={_sphereGeo} material={mats.skin} position={[0, 0.12, 0]} scale={[0.19, 0.23, 0.21]} />
+          <mesh geometry={_sphereGeo} material={mats.hair} position={[0, 0.16, -0.015]} scale={[0.205, 0.18, 0.22]} />
           {preset.hairStyle === 'bun' && (
-            <mesh geometry={_sphereGeo} material={mats.hair} position={[0, 0.24, -0.11]} scale={[0.1, 0.1, 0.1]} />
+            <mesh geometry={_sphereGeo} material={mats.hair} position={[0, 0.24, -0.11]} scale={[0.095, 0.095, 0.095]} />
           )}
           {(preset.hairStyle === 'bob' || preset.hairStyle === 'long') && (
             <mesh
-              geometry={_boxGeo}
+              geometry={_capsuleGeo}
               material={mats.hair}
-              position={[0, preset.hairStyle === 'long' ? 0.03 : 0.08, -0.07]}
-              scale={[0.22, preset.hairStyle === 'long' ? 0.24 : 0.14, 0.1]}
+              position={[0, preset.hairStyle === 'long' ? 0.04 : 0.08, -0.07]}
+              scale={[0.19, preset.hairStyle === 'long' ? 0.15 : 0.09, 0.09]}
             />
           )}
         </group>
 
-        {/* Left Arm */}
-        <group ref={rigRefs.leftArm} position={[0.24 * wScale, 0.45, 0]}>
-          <mesh geometry={_cylGeo} material={mats.top} position={[0, -0.16, 0]} scale={[0.09, 0.32, 0.09]} />
-          <mesh geometry={_cylGeo} material={mats.skin} position={[0, -0.39, 0]} scale={[0.075, 0.18, 0.075]} />
+        {/* Left Arm + Hand */}
+        <group ref={rigRefs.leftArm} position={[0.23 * wScale, 0.45, 0]}>
+          <mesh geometry={_capsuleGeo} material={mats.top} position={[0, -0.15, 0]} scale={[0.095, 0.2, 0.095]} />
+          <mesh geometry={_capsuleGeo} material={mats.skin} position={[0, -0.36, 0]} scale={[0.075, 0.14, 0.075]} />
+          <mesh geometry={_sphereGeo} material={mats.skin} position={[0, -0.49, 0.01]} scale={[0.075, 0.09, 0.07]} />
         </group>
 
-        {/* Right Arm (+ Optional Briefcase) */}
-        <group ref={rigRefs.rightArm} position={[-0.24 * wScale, 0.45, 0]}>
-          <mesh geometry={_cylGeo} material={mats.top} position={[0, -0.16, 0]} scale={[0.09, 0.32, 0.09]} />
-          <mesh geometry={_cylGeo} material={mats.skin} position={[0, -0.39, 0]} scale={[0.075, 0.18, 0.075]} />
-          {!simplified && preset.accessory === 'briefcase' && (
+        {/* Right Arm + Hand (+ Optional Briefcase) */}
+        <group ref={rigRefs.rightArm} position={[-0.23 * wScale, 0.45, 0]}>
+          <mesh geometry={_capsuleGeo} material={mats.top} position={[0, -0.15, 0]} scale={[0.095, 0.2, 0.095]} />
+          <mesh geometry={_capsuleGeo} material={mats.skin} position={[0, -0.36, 0]} scale={[0.075, 0.14, 0.075]} />
+          <mesh geometry={_sphereGeo} material={mats.skin} position={[0, -0.49, 0.01]} scale={[0.075, 0.09, 0.07]} />
+          {preset.accessory === 'briefcase' && (
             <mesh
-              geometry={_boxGeo}
+              geometry={_capsuleGeo}
               material={mats.bag}
-              position={[-0.02, -0.52, 0.02]}
-              scale={[0.08, 0.22, 0.3]}
+              position={[-0.03, -0.56, 0.02]}
+              scale={[0.08, 0.15, 0.26]}
             />
           )}
         </group>
       </group>
 
-      {/* Left Leg */}
-      <group ref={rigRefs.leftLeg} position={[0.1 * wScale, 0.82, 0]}>
-        <mesh geometry={_cylGeo} material={mats.bottom} position={[0, -0.37, 0]} scale={[0.12, 0.74, 0.12]} castShadow={!simplified} />
-        <mesh geometry={_boxGeo} material={mats.shoe} position={[0, -0.78, 0.03]} scale={[0.11, 0.08, 0.2]} />
+      {/* Left Leg + Sculpted Shoe */}
+      <group ref={rigRefs.leftLeg} position={[0.095 * wScale, 0.82, 0]}>
+        <mesh geometry={_capsuleGeo} material={mats.bottom} position={[0, -0.37, 0]} scale={[0.125, 0.44, 0.125]} castShadow />
+        <mesh
+          geometry={_capsuleGeo}
+          material={mats.shoe}
+          position={[0, -0.78, 0.04]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[0.105, 0.14, 0.075]}
+        />
       </group>
 
-      {/* Right Leg */}
-      <group ref={rigRefs.rightLeg} position={[-0.1 * wScale, 0.82, 0]}>
-        <mesh geometry={_cylGeo} material={mats.bottom} position={[0, -0.37, 0]} scale={[0.12, 0.74, 0.12]} castShadow={!simplified} />
-        <mesh geometry={_boxGeo} material={mats.shoe} position={[0, -0.78, 0.03]} scale={[0.11, 0.08, 0.2]} />
+      {/* Right Leg + Sculpted Shoe */}
+      <group ref={rigRefs.rightLeg} position={[-0.095 * wScale, 0.82, 0]}>
+        <mesh geometry={_capsuleGeo} material={mats.bottom} position={[0, -0.37, 0]} scale={[0.125, 0.44, 0.125]} castShadow />
+        <mesh
+          geometry={_capsuleGeo}
+          material={mats.shoe}
+          position={[0, -0.78, 0.04]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[0.105, 0.14, 0.075]}
+        />
       </group>
     </group>
   );

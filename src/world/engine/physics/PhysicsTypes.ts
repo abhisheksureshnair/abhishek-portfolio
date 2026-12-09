@@ -49,6 +49,7 @@ export interface CharacterStepResult {
   isBlocked: boolean;
   contactCount: number;
   colliderId: string | null;
+  colliderLayer: number | null;
   contactX: number;
   contactY: number;
   contactZ: number;
