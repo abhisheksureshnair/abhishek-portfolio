@@ -6,6 +6,8 @@ import { WORLD_CONFIG } from './WorldConfig';
 import { WorldSky } from './lighting/WorldSky';
 import { WorldLighting } from './lighting/WorldLighting';
 import { WorldPhysics } from './physics/WorldPhysics';
+import { NavigationWorldProvider } from './engine/navigation/NavigationWorldProvider';
+import { NavigationDebugRenderer } from './engine/navigation/NavigationDebugRenderer';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -215,21 +217,24 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         {/* 2. Realistic Daylight & Soft Directional Sun Shadowing */}
         <WorldLighting />
 
-        {/* 3. Physics & World Collision Foundations */}
-        <WorldPhysics>
-          {/* Continuous Organic Island Landmass Ground Terrain */}
-          <Terrain onGroundClick={onGroundClick} />
+        {/* 3. Physics & Navigation Foundations */}
+        <NavigationWorldProvider>
+          <WorldPhysics>
+            {/* Continuous Organic Island Landmass Ground Terrain */}
+            <Terrain onGroundClick={onGroundClick} />
 
-          {/* Central Protected District Sidewalks & Curbs */}
-          <Sidewalk onSidewalkClick={onGroundClick} />
+            {/* Central Protected District Sidewalks & Curbs */}
+            <Sidewalk onSidewalkClick={onGroundClick} />
 
-          {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
-          <PlayableAvatar
-            onInteractLandmark={handleLandmarkInteract}
-            avatarPosRef={avatarPosRef}
-            avatarQuatRef={avatarQuatRef}
-          />
-        </WorldPhysics>
+            {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
+            <PlayableAvatar
+              onInteractLandmark={handleLandmarkInteract}
+              avatarPosRef={avatarPosRef}
+              avatarQuatRef={avatarQuatRef}
+            />
+          </WorldPhysics>
+          <NavigationDebugRenderer />
+        </NavigationWorldProvider>
 
         {/* 3b. Phase 2.0.5 Waterfront Marine Infrastructure, Seawalls, Promenade & Piers */}
         <WaterfrontPerimeter />

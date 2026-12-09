@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { PhysicsBackend, PhysicsTelemetry } from '../engine/physics/PhysicsTypes';
+import type { NavigationBackend, NavigationTelemetry } from '../engine/navigation/NavigationTypes';
+import { createDefaultNavigationTelemetry } from '../engine/navigation/NavigationTelemetry';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -162,10 +164,16 @@ export interface WorldState {
   physicsBackend: PhysicsBackend;
   showPhysicsDebug: boolean;
   physicsTelemetry: PhysicsTelemetry;
+  navigationBackend: NavigationBackend;
+  navigationTelemetry: NavigationTelemetry;
+  isAutoWalking: boolean;
   setPhysicsBackend: (backend: PhysicsBackend) => void;
   togglePhysicsBackend: () => void;
   togglePhysicsDebug: () => void;
   setPhysicsTelemetry: (telemetry: Partial<PhysicsTelemetry>) => void;
+  setNavigationBackend: (backend: NavigationBackend) => void;
+  setNavigationTelemetry: (telemetry: Partial<NavigationTelemetry>) => void;
+  setIsAutoWalking: (walking: boolean) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -259,6 +267,9 @@ let state: WorldState = {
     grounded: true,
     errorMessage: null,
   },
+  navigationBackend: 'recast',
+  navigationTelemetry: createDefaultNavigationTelemetry(),
+  isAutoWalking: false,
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -343,6 +354,10 @@ let state: WorldState = {
   togglePhysicsDebug: () => update({ showPhysicsDebug: !state.showPhysicsDebug }),
   setPhysicsTelemetry: (partial) =>
     update({ physicsTelemetry: { ...state.physicsTelemetry, ...partial } }),
+  setNavigationBackend: (navigationBackend) => update({ navigationBackend }),
+  setNavigationTelemetry: (partial) =>
+    update({ navigationTelemetry: { ...state.navigationTelemetry, ...partial } }),
+  setIsAutoWalking: (isAutoWalking) => update({ isAutoWalking }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,
@@ -362,6 +377,7 @@ let state: WorldState = {
       hqHighlightedPanel: null,
       hqExpandedPanel: null,
       showPhysicsDebug: false,
+      isAutoWalking: false,
     }),
 };
 

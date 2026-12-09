@@ -11,6 +11,8 @@
   "dependencies": {
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
+    "@recast-navigation/core": "^0.44.0",
+    "@recast-navigation/three": "^0.44.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/three": "^0.182.0",
     "@vercel/speed-insights": "^2.1.0",

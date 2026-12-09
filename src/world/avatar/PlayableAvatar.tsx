@@ -12,6 +12,8 @@ import { BUILDING_ENTRANCE_MAP } from '../buildings/entranceRegistry';
 import { worldStore } from '../stores/worldStore';
 import { usePhysicsWorld } from '../engine/physics/PhysicsWorldProvider';
 import { JoltCharacterController } from '../engine/physics/CharacterController';
+import { useNavigationWorld } from '../engine/navigation/NavigationWorldProvider';
+import { PlayerAutoNavigator } from '../engine/navigation/NavigationAgent';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
 import { avatarGameplayState } from './avatarGameplayState';
@@ -56,6 +58,8 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const navigator = useMemo(() => getDistrictFreeRoamNavigator(network), [network]);
   const { engine: joltEngine } = usePhysicsWorld();
   const joltControllerRef = useRef<JoltCharacterController | null>(null);
+  const { engine: navEngine } = useNavigationWorld();
+  const autoNavRef = useRef<PlayerAutoNavigator>(new PlayerAutoNavigator());
   const searchParams = useSearchParams();
   const avatarPosParam = searchParams.get('avatar_pos') || searchParams.get('pos');
 
@@ -404,6 +408,24 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       worldStore.getState().setStuckRecoveryAvailable(false);
     };
 
+    const handleAutoWalkTo = (e: Event) => {
+      if (worldStore.getState().hqInteriorPhase !== 'outside') return;
+      const detail = (e as CustomEvent<{ x: number; y?: number; z: number }>).detail;
+      if (!detail) return;
+      const start: [number, number, number] = [posRef.current.x, posRef.current.y, posRef.current.z];
+      const end: [number, number, number] = [detail.x, detail.y ?? 0.22, detail.z];
+      if (navEngine) {
+        const res = navEngine.findPath(start, end, 'exterior');
+        if (res.success && res.points.length > 0) {
+          autoNavRef.current.start(res.points);
+          worldStore.getState().setIsAutoWalking(true);
+          return;
+        }
+      }
+      autoNavRef.current.cancel();
+      worldStore.getState().setIsAutoWalking(false);
+    };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
@@ -412,6 +434,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
     window.addEventListener('skills-enter-trigger', startSkillsEntry);
     window.addEventListener('hq-exit-trigger', startHQExit);
     window.addEventListener('avatar-recover-stuck', recoverStuckAvatar);
+    window.addEventListener('avatar-autowalk-to', handleAutoWalkTo);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -422,8 +445,9 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       window.removeEventListener('skills-enter-trigger', startSkillsEntry);
       window.removeEventListener('hq-exit-trigger', startHQExit);
       window.removeEventListener('avatar-recover-stuck', recoverStuckAvatar);
+      window.removeEventListener('avatar-autowalk-to', handleAutoWalkTo);
     };
-  }, [onInteractLandmark, navigator]);
+  }, [onInteractLandmark, navigator, navEngine]);
 
   const lastConstraintRef = useRef<{
     isBlocked: boolean;
@@ -675,9 +699,37 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       _moveVec.normalize();
     }
 
-    const hasInput = _moveVec.lengthSq() > 0.001;
-    const targetVx = hasInput ? _moveVec.x * targetMaxSpeed : 0;
-    const targetVz = hasInput ? _moveVec.z * targetMaxSpeed : 0;
+    const hasManualInput = _moveVec.lengthSq() > 0.001;
+    if (hasManualInput && autoNavRef.current.isActive()) {
+      autoNavRef.current.cancel();
+      if (worldStore.getState().isAutoWalking) {
+        worldStore.getState().setIsAutoWalking(false);
+      }
+    }
+
+    let autoVx = 0;
+    let autoVz = 0;
+    let hasAutoWalk = false;
+    if (!hasManualInput && hqInteriorPhase === 'outside' && autoNavRef.current.isActive()) {
+      const stepVel = autoNavRef.current.computeDesiredVelocity(
+        posRef.current.x,
+        posRef.current.z,
+        isRunning ? SPRINT_SPEED : WALK_SPEED
+      );
+      if (stepVel.arrived) {
+        if (worldStore.getState().isAutoWalking) {
+          worldStore.getState().setIsAutoWalking(false);
+        }
+      } else {
+        autoVx = stepVel.vx;
+        autoVz = stepVel.vz;
+        hasAutoWalk = true;
+      }
+    }
+
+    const hasInput = hasManualInput || hasAutoWalk;
+    const targetVx = hasManualInput ? _moveVec.x * targetMaxSpeed : autoVx;
+    const targetVz = hasManualInput ? _moveVec.z * targetMaxSpeed : autoVz;
     const rate = hasInput ? ACCEL_RATE : DECEL_RATE;
 
     // 2. Fixed-Timestep Simulation Accumulator (120Hz physics steps for 20/30/60 FPS parity)
