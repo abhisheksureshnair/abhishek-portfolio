@@ -139,11 +139,17 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const streamingTelemetry = useWorldStore((s) => s.streamingTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
-  // Auto-hide telemetry on narrow/mobile viewports by default so 3D viewport stays unobstructed
+  // Auto-hide telemetry on narrow/mobile viewports by default and on resize so 3D viewport stays unobstructed
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      worldStore.getState().setShowPerfMonitor(false);
-    }
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        worldStore.getState().setShowPerfMonitor(false);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -384,7 +390,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.8 Engine Telemetry
+              Phase 4.0.11 Engine Telemetry
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
 import type JoltNS from 'jolt-physics';
-import { configureJoltLayerFilters, JoltLayerSetup } from './CollisionLayers';
+import { COLLISION_LAYERS, configureJoltLayerFilters, JoltLayerSetup } from './CollisionLayers';
 import { buildWorldCollisionDescriptors } from './ColliderFactory';
 import { IPhysicsEngine } from './PhysicsEngine';
 import { PhysicsBodyRegistry } from './PhysicsBodyRegistry';
@@ -37,6 +37,8 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
   private worldCollidersRegistered = false;
   private errorMessage: string | null = null;
   private readonly chunkBodies = new Map<string, string[]>();
+  private readonly npcBodies = new Map<string, JoltNS.BodyID>();
+  private npcScratchPos: JoltNS.RVec3 | null = null;
 
   // Fixed-timestep accumulator (60Hz target with bounded substeps)
   private accumulator = 0;
@@ -135,6 +137,52 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
       total += ids.length;
     }
     return total;
+  }
+
+  /**
+   * Synchronizes kinematic Jolt capsule bodies on COLLISION_LAYERS.PEDESTRIAN
+   * for nearby active civilian NPCs so CharacterVirtual physically collides with them.
+   */
+  public syncNpcBodies(
+    npcs: ReadonlyArray<{ id: string; x: number; y: number; z: number; active: boolean }>
+  ): void {
+    if (!this.initialized || !this.Jolt || !this.bodyInterface || !this.registry || this.disposed) {
+      return;
+    }
+    const { Jolt, bodyInterface, registry } = this;
+    if (!this.npcScratchPos) {
+      this.npcScratchPos = new Jolt.RVec3(0, 0, 0);
+    }
+
+    for (let i = 0; i < npcs.length; i++) {
+      const npc = npcs[i];
+      let bodyId = this.npcBodies.get(npc.id);
+
+      if (!npc.active) {
+        if (bodyId) {
+          this.npcScratchPos.Set(npc.x, -50, npc.z);
+          bodyInterface.SetPosition(bodyId, this.npcScratchPos, Jolt.EActivation_DontActivate);
+        }
+        continue;
+      }
+
+      if (!bodyId) {
+        const entry = registry.addBody({
+          id: npc.id,
+          name: `Civilian NPC (${npc.id})`,
+          zone: 'exterior',
+          layer: COLLISION_LAYERS.PEDESTRIAN,
+          motionType: 'kinematic',
+          position: [npc.x, npc.y + 0.87, npc.z],
+          shape: { type: 'capsule', radius: 0.32, halfHeight: 0.55 },
+        });
+        bodyId = entry.bodyId;
+        this.npcBodies.set(npc.id, bodyId);
+      } else {
+        this.npcScratchPos.Set(npc.x, npc.y + 0.87, npc.z);
+        bodyInterface.SetPosition(bodyId, this.npcScratchPos, Jolt.EActivation_DontActivate);
+      }
+    }
   }
 
   public step(dt: number): void {
@@ -254,6 +302,11 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
     this.initialized = false;
 
     this.chunkBodies.clear();
+    this.npcBodies.clear();
+    if (this.npcScratchPos && this.Jolt) {
+      this.Jolt.destroy(this.npcScratchPos);
+      this.npcScratchPos = null;
+    }
     if (this.registry) {
       this.registry.dispose();
       this.registry = null;

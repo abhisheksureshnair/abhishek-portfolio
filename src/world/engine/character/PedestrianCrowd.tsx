@@ -1,178 +1,171 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useNavigationWorld } from '../navigation/NavigationWorldProvider';
-import { useSharedCharacterRig } from './CharacterModel';
-import { AnimationBlendController } from './AnimationBlendController';
-import { AnimationStateMachine } from './AnimationStateMachine';
+import { getCivilianPreset } from './CivilianAppearance';
+import { CivilianModel, CivilianRigRefs } from './CivilianModel';
+import {
+  getPedestrianBudget,
+  PedestrianAgentState,
+  PedestrianNavSystem,
+} from '../navigation/PedestrianNavSystem';
+import { usePhysicsWorld } from '../physics/PhysicsWorldProvider';
 import { avatarGameplayState } from '../../avatar/avatarGameplayState';
-import { worldStore } from '../../stores/worldStore';
-
-const PEDESTRIAN_PATROL_NODES: [number, number, number][] = [
-  [-14.5, 0.22, 14.5],
-  [14.5, 0.22, 14.5],
-  [26.5, 0.22, -26.5],
-  [-26.5, 0.22, -26.5],
-  [-26.5, 0.22, 26.5],
-  [26.5, 0.22, 26.5],
-  [-14.5, 0.22, -14.5],
-  [14.5, 0.22, -14.5],
-];
+import { useWorldStore, worldStore } from '../../stores/worldStore';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _targetQ = new THREE.Quaternion();
 
-interface PedestrianActorProps {
-  agentIndex: number;
-  agentId: number;
-  initialPos: [number, number, number];
+interface CivilianActorProps {
+  agent: PedestrianAgentState;
 }
 
-const PedestrianActor: React.FC<PedestrianActorProps> = ({
-  agentIndex,
-  agentId,
-  initialPos,
-}) => {
+const CivilianActor: React.FC<CivilianActorProps> = ({ agent }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { engine: navEngine } = useNavigationWorld();
-  const { object, clips } = useSharedCharacterRig({
-    variantIndex: agentIndex,
-    isPlayer: false,
-    lodTier: 'medium',
-  });
+  const torsoRef = useRef<THREE.Group>(null);
+  const headRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
 
-  const blendRef = useRef<AnimationBlendController | null>(null);
-  const fsmRef = useRef<AnimationStateMachine>(new AnimationStateMachine());
-  const mixerAccumRef = useRef<number>(0);
+  const rigRefs = useMemo<CivilianRigRefs>(
+    () => ({
+      torso: torsoRef,
+      head: headRef,
+      leftArm: leftArmRef,
+      rightArm: rightArmRef,
+      leftLeg: leftLegRef,
+      rightLeg: rightLegRef,
+    }),
+    []
+  );
 
-  useEffect(() => {
-    const blender = new AnimationBlendController(object, clips);
-    blendRef.current = blender;
-    return () => {
-      blender.dispose();
-      blendRef.current = null;
-    };
-  }, [object, clips]);
+  const preset = useMemo(() => getCivilianPreset(agent.presetIndex), [agent.presetIndex]);
+  const animClockRef = useRef<number>(agent.phaseOffset);
+  const accumRef = useRef<number>(0);
 
   useFrame((_, delta) => {
     const group = groupRef.current;
-    const crowd = navEngine?.getCrowdManager();
-    if (!group || !crowd) return;
+    if (!group) return;
 
-    const snapshots = crowd.getSnapshots();
-    const snap = snapshots.find((s) => s.id === agentId);
-    if (!snap) return;
+    if (!agent.active) {
+      group.visible = false;
+      return;
+    }
 
-    const [x, y, z] = snap.position;
-    const [vx, , vz] = snap.velocity;
-    const speed = Math.hypot(vx, vz);
-
-    // Distance-based LOD culling & animation throttling
     const distToPlayer = Math.hypot(
-      x - avatarGameplayState.posX,
-      z - avatarGameplayState.posZ
+      agent.x - avatarGameplayState.posX,
+      agent.z - avatarGameplayState.posZ
     );
 
     if (distToPlayer > 72) {
       group.visible = false;
       return;
     }
+
     group.visible = true;
-    group.position.set(x, y, z);
+    group.position.set(agent.x, agent.y, agent.z);
 
-    if (speed > 0.12) {
-      const yaw = Math.atan2(vx, vz);
-      _targetQ.setFromAxisAngle(_up, yaw);
-      group.quaternion.rotateTowards(_targetQ, Math.min(1, delta * 8.0));
-    }
+    _targetQ.setFromAxisAngle(_up, agent.heading);
+    group.quaternion.rotateTowards(_targetQ, Math.min(1, delta * 9.0));
 
-    // Throttle skeletal mixer updates for medium/far NPCs
+    // Distance-based animation update throttling
     const minInterval = distToPlayer < 22 ? 0 : distToPlayer < 45 ? 1 / 30 : 1 / 15;
-    mixerAccumRef.current += delta;
-    if (mixerAccumRef.current < minInterval) return;
+    accumRef.current += delta;
+    if (accumRef.current < minInterval) return;
 
-    const stepDt = mixerAccumRef.current;
-    mixerAccumRef.current = 0;
+    const stepDt = accumRef.current;
+    accumRef.current = 0;
 
-    const animOut = fsmRef.current.update({
-      horizontalSpeed: speed,
-      verticalVelocity: 0,
-      grounded: true,
-      isSprinting: false,
-      isAutoWalking: true,
-      dt: stepDt,
-    });
+    const speed = agent.speed;
+    const isMoving = speed > 0.08;
+    const strideFreq = isMoving ? 3.8 + speed * 2.2 : 1.4;
+    animClockRef.current += stepDt * strideFreq;
 
-    if (blendRef.current) {
-      blendRef.current.apply(animOut.clipKey, animOut.timeScale, animOut.crossfadeDuration);
-      blendRef.current.update(stepDt);
-    }
+    const swingAmp = isMoving ? Math.min(0.65, speed * 0.42) : 0.02;
+    const stride = Math.sin(animClockRef.current) * swingAmp;
 
-    // Reassign new patrol waypoint when waiting
-    if (snap.state === 'waiting') {
-      const nextNode =
-        PEDESTRIAN_PATROL_NODES[(agentIndex + Math.floor(performance.now() / 1000)) % PEDESTRIAN_PATROL_NODES.length];
-      crowd.setAgentTarget(agentId, nextNode);
+    if (leftLegRef.current) leftLegRef.current.rotation.x = stride;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = -stride;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = -stride * 0.75;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = stride * 0.75;
+    if (torsoRef.current) {
+      torsoRef.current.position.y = 0.88 + (isMoving ? Math.abs(Math.cos(animClockRef.current)) * 0.025 : Math.sin(animClockRef.current) * 0.008);
+      torsoRef.current.rotation.x = isMoving ? Math.min(0.08, speed * 0.04) : 0;
     }
   });
 
   return (
-    <group ref={groupRef} position={initialPos}>
-      <primitive object={object} />
+    <group ref={groupRef} position={[agent.x, agent.y, agent.z]}>
+      <CivilianModel preset={preset} rigRefs={rigRefs} />
     </group>
   );
 };
 
 /**
- * Connects Recast NavigationCrowdManager to visible, distance-LOD-managed
- * pedestrian NPCs patrolling the 3x3 central district sidewalks and plazas.
+ * Manages pooled, diverse civilian NPCs navigating strictly along sidewalks,
+ * plazas, and designated crosswalks with Jolt player-collision capsules.
  */
 export const PedestrianCrowd: React.FC = () => {
-  const { engine: navEngine, status } = useNavigationWorld();
+  const { engine: physicsEngine, status: physicsStatus } = usePhysicsWorld();
+  const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
+  const navSystem = useMemo(() => new PedestrianNavSystem(18), []);
+  const telemetryAccumRef = useRef(0);
+  const npcSyncPayload = useMemo(
+    () =>
+      navSystem.agents.map((a) => ({
+        id: `npc-civ-${a.id}`,
+        x: a.x,
+        y: a.y,
+        z: a.z,
+        active: a.active,
+      })),
+    [navSystem]
+  );
 
-  const spawnedAgents = useMemo(() => {
-    if (!navEngine || status !== 'ready') return [];
-    const crowd = navEngine.getCrowdManager();
-    if (!crowd) return [];
+  useFrame((_, delta) => {
+    const t0 = performance.now();
+    const budget = getPedestrianBudget(effectiveQuality);
+    navSystem.setActiveBudget(budget);
 
-    // Spawn 6 lightweight pedestrian agents if none are registered yet
-    if (crowd.getAgentCount() === 0) {
-      for (let i = 0; i < 6; i++) {
-        const start = PEDESTRIAN_PATROL_NODES[i];
-        const id = crowd.addPedestrian(start, 1.35 + (i % 3) * 0.1);
-        const dest = PEDESTRIAN_PATROL_NODES[(i + 3) % PEDESTRIAN_PATROL_NODES.length];
-        crowd.setAgentTarget(id, dest);
-      }
+    const px = avatarGameplayState.posX;
+    const pz = avatarGameplayState.posZ;
+    navSystem.step(delta, px, pz);
+
+    let nearCount = 0;
+    for (let i = 0; i < navSystem.agents.length; i++) {
+      const a = navSystem.agents[i];
+      const slot = npcSyncPayload[i];
+      const dist = Math.hypot(a.x - px, a.z - pz);
+      const isNear = a.active && dist < 35;
+      slot.x = a.x;
+      slot.y = a.y;
+      slot.z = a.z;
+      slot.active = isNear;
+      if (a.active && dist <= 72) nearCount++;
     }
 
-    return crowd.getSnapshots().map((s, idx) => ({
-      agentIndex: idx,
-      agentId: s.id,
-      initialPos: s.position,
-    }));
-  }, [navEngine, status]);
+    if (physicsEngine && physicsStatus === 'ready') {
+      physicsEngine.syncNpcBodies(npcSyncPayload);
+    }
 
-  useEffect(() => {
-    const prev = worldStore.getState().characterTelemetry;
-    worldStore.getState().setCharacterTelemetry({
-      ...prev,
-      animatedCount: 1 + spawnedAgents.length,
-    });
-  }, [spawnedAgents.length]);
-
-  if (spawnedAgents.length === 0) return null;
+    telemetryAccumRef.current += delta;
+    if (telemetryAccumRef.current >= 1.0) {
+      telemetryAccumRef.current = 0;
+      const updateMs = parseFloat((performance.now() - t0).toFixed(2));
+      worldStore.getState().setCharacterTelemetry({
+        animatedCount: 1 + nearCount,
+        updateMs,
+      });
+    }
+  });
 
   return (
-    <group name="recast-pedestrian-crowd">
-      {spawnedAgents.map((a) => (
-        <PedestrianActor
-          key={a.agentId}
-          agentIndex={a.agentIndex}
-          agentId={a.agentId}
-          initialPos={a.initialPos}
-        />
+    <group name="civilian_pedestrian_crowd">
+      {navSystem.agents.map((agent) => (
+        <CivilianActor key={`civ-npc-${agent.id}`} agent={agent} />
       ))}
     </group>
   );
