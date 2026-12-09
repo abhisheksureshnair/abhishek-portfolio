@@ -6,6 +6,47 @@ import * as THREE from 'three';
 import { getSharedCityMaterials } from './BuildingArchetypes';
 import { getSharedPBRMaterial } from '../engine/assets/MaterialRegistry';
 import { sharedAssetCache } from '../engine/assets/AssetCache';
+import { InstancedBoxBatch, BoxInstanceSpec } from '../engine/assets/InstancedBatch';
+
+const _civicLinearLedInstances: BoxInstanceSpec[] = [
+  { position: [0, 0.25, -7.0], scale: [0.08, 0.02, 5.5] },
+  { position: [0, 0.25, 7.0], scale: [0.08, 0.02, 5.5] },
+  { position: [-7.0, 0.25, 0], scale: [5.5, 0.02, 0.08] },
+  { position: [7.0, 0.25, 0], scale: [5.5, 0.02, 0.08] },
+];
+
+const _civicBenches = [
+  { pos: [-6.8, 0.24, -6.8], rot: Math.PI / 4 },
+  { pos: [6.8, 0.24, -6.8], rot: -Math.PI / 4 },
+  { pos: [-6.8, 0.24, 6.8], rot: (3 * Math.PI) / 4 },
+  { pos: [6.8, 0.24, 6.8], rot: -(3 * Math.PI) / 4 },
+  { pos: [0, 0.24, -7.8], rot: 0 },
+  { pos: [0, 0.24, 7.8], rot: 0 },
+  { pos: [-7.8, 0.24, 0], rot: Math.PI / 2 },
+  { pos: [7.8, 0.24, 0], rot: Math.PI / 2 },
+];
+
+const _civicBenchSupportInstances: BoxInstanceSpec[] = _civicBenches.flatMap((b) => {
+  const c = Math.cos(b.rot);
+  const s = Math.sin(b.rot);
+  return [-0.8, 0.8].map((lx) => ({
+    position: [b.pos[0] + lx * c, b.pos[1] + 0.22, b.pos[2] - lx * s] as [number, number, number],
+    scale: [0.25, 0.44, 0.5] as [number, number, number],
+    rotation: [0, b.rot, 0] as [number, number, number],
+  }));
+});
+
+const _civicBenchTopInstances: BoxInstanceSpec[] = _civicBenches.map((b) => ({
+  position: [b.pos[0], b.pos[1] + 0.46, b.pos[2]] as [number, number, number],
+  scale: [2.0, 0.08, 0.6] as [number, number, number],
+  rotation: [0, b.rot, 0] as [number, number, number],
+}));
+
+const _civicBenchLedInstances: BoxInstanceSpec[] = _civicBenches.map((b) => ({
+  position: [b.pos[0], b.pos[1] + 0.41, b.pos[2]] as [number, number, number],
+  scale: [1.6, 0.02, 0.06] as [number, number, number],
+  rotation: [0, b.rot, 0] as [number, number, number],
+}));
 
 interface CivicPlazaProps {
   position?: [number, number, number];
@@ -31,6 +72,34 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
   const stoneMat = useMemo(() => getSharedPBRMaterial('stone'), []);
   const marbleMat = useMemo(() => getSharedPBRMaterial('marble'), []);
   const steelMat = useMemo(() => getSharedPBRMaterial('brushedSteel'), []);
+  const ledSkyMat = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateMaterial('civic:led-sky', () =>
+        new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+      ),
+    []
+  );
+  const benchSupportMat = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateMaterial('civic:bench-support', () =>
+        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6, metalness: 0.2 })
+      ),
+    []
+  );
+  const benchTeakMat = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateMaterial('civic:bench-teak', () =>
+        new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.4, metalness: 0.1 })
+      ),
+    []
+  );
+  const benchLedMat = useMemo(
+    () =>
+      sharedAssetCache.getOrCreateMaterial('civic:bench-led', () =>
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      ),
+    []
+  );
   const ledCyanMat = useMemo(
     () =>
       sharedAssetCache.getOrCreateMaterial('civic:led-cyan', () =>
@@ -117,25 +186,8 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
           2. SUBTLE GROUND LIGHTING INTEGRATED INTO PAVING
           Linear embedded LED accent strips connecting entries to center pool
           ========================================================================= */}
-      {/* North-South Linear Ground LED Strips */}
-      <mesh position={[0, 0.25, -7.0]}>
-        <boxGeometry args={[0.08, 0.02, 5.5]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
-      <mesh position={[0, 0.25, 7.0]}>
-        <boxGeometry args={[0.08, 0.02, 5.5]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
-
-      {/* East-West Linear Ground LED Strips */}
-      <mesh position={[-7.0, 0.25, 0]}>
-        <boxGeometry args={[5.5, 0.02, 0.08]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
-      <mesh position={[7.0, 0.25, 0]}>
-        <boxGeometry args={[5.5, 0.02, 0.08]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
+      {/* Linear Embedded LED Accent Strips (Instanced: 1 draw call) */}
+      <InstancedBoxBatch items={_civicLinearLedInstances} material={ledSkyMat} />
 
       {/* Diagonal Inset LED Navigation Nodes (Instanced: 1 draw call) */}
       <instancedMesh ref={ledNodesRef} args={[ledNodeGeo, ledCyanMat, 4]} />
@@ -235,38 +287,10 @@ export const CivicPlaza: React.FC<CivicPlazaProps> = ({
           5. INTEGRATED SEATING AREAS & MODERN BENCHES
           Modern curved granite benches with teak wood slats & warm under-bench glow
           ========================================================================= */}
-      {[
-        { pos: [-6.8, 0.24, -6.8], rot: Math.PI / 4 },
-        { pos: [6.8, 0.24, -6.8], rot: -Math.PI / 4 },
-        { pos: [-6.8, 0.24, 6.8], rot: (3 * Math.PI) / 4 },
-        { pos: [6.8, 0.24, 6.8], rot: -(3 * Math.PI) / 4 },
-        { pos: [0, 0.24, -7.8], rot: 0 },
-        { pos: [0, 0.24, 7.8], rot: 0 },
-        { pos: [-7.8, 0.24, 0], rot: Math.PI / 2 },
-        { pos: [7.8, 0.24, 0], rot: Math.PI / 2 },
-      ].map((bench, idx) => (
-        <group key={`plaza-bench-${idx}`} position={bench.pos as [number, number, number]} rotation={[0, bench.rot, 0]}>
-          {/* Concrete Plinth Supports */}
-          <mesh position={[-0.8, 0.22, 0]}>
-            <boxGeometry args={[0.25, 0.44, 0.5]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.2} />
-          </mesh>
-          <mesh position={[0.8, 0.22, 0]}>
-            <boxGeometry args={[0.25, 0.44, 0.5]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.2} />
-          </mesh>
-          {/* Teak Wood Slat Bench Top */}
-          <mesh position={[0, 0.46, 0]} receiveShadow>
-            <boxGeometry args={[2.0, 0.08, 0.6]} />
-            <meshStandardMaterial color="#78350f" roughness={0.4} metalness={0.1} />
-          </mesh>
-          {/* Recessed Under-bench Warm LED Strip */}
-          <mesh position={[0, 0.41, 0]}>
-            <boxGeometry args={[1.6, 0.02, 0.06]} />
-            <meshBasicMaterial color="#fef08a" />
-          </mesh>
-        </group>
-      ))}
+      {/* Integrated Seating Benches (Instanced: 3 draw calls total instead of 32) */}
+      <InstancedBoxBatch items={_civicBenchSupportInstances} material={benchSupportMat} />
+      <InstancedBoxBatch items={_civicBenchTopInstances} material={benchTeakMat} receiveShadow />
+      <InstancedBoxBatch items={_civicBenchLedInstances} material={benchLedMat} />
 
       {/* =========================================================================
           6. ACCESSIBLE PEDESTRIAN PATHWAY CURB RAMPS

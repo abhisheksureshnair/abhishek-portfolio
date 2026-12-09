@@ -10,6 +10,7 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface SkillsTowerBuildingProps {
   position?: [number, number, number];
@@ -36,6 +37,39 @@ interface SkillsTowerBuildingProps {
 // Pre-allocated static geometries for zero-allocation hover / selection highlights
 const _skillsHighlightPlaneGeo = new THREE.PlaneGeometry(24.2, 24.2);
 const _skillsHighlightEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(24.0, 0.12, 24.0));
+
+const _skillsCurvedShellInstances: BoxInstanceSpec[] = [
+  { y: 3.5, w: 5.4, x: -6.0, z: 8.9 },
+  { y: 7.5, w: 4.8, x: -6.3, z: 8.9 },
+  { y: 11.5, w: 4.2, x: -6.6, z: 8.9 },
+  { y: 15.5, w: 3.8, x: -6.8, z: 8.9 },
+  { y: 19.5, w: 3.6, x: -6.9, z: 8.9 },
+  { y: 23.5, w: 4.0, x: -6.7, z: 8.9 },
+  { y: 27.5, w: 4.6, x: -6.4, z: 8.9 },
+  { y: 31.5, w: 5.6, x: -5.9, z: 8.9 },
+].map((arch) => ({
+  position: [arch.x, arch.y, arch.z] as [number, number, number],
+  scale: [arch.w, 3.8, 0.65] as [number, number, number],
+}));
+
+const _skillsBronzeTrimInstances: BoxInstanceSpec[] = [
+  { y: 3.5, x: -3.2, z: 9.05 },
+  { y: 7.5, x: -3.8, z: 9.05 },
+  { y: 11.5, x: -4.4, z: 9.05 },
+  { y: 15.5, x: -4.8, z: 9.05 },
+  { y: 19.5, x: -5.0, z: 9.05 },
+  { y: 23.5, x: -4.6, z: 9.05 },
+  { y: 27.5, x: -4.0, z: 9.05 },
+  { y: 31.5, x: -3.0, z: 9.05 },
+].map((trim) => ({
+  position: [trim.x, trim.y, trim.z] as [number, number, number],
+  scale: [0.22, 3.8, 0.15] as [number, number, number],
+}));
+
+const _skillsRightFinInstances: BoxInstanceSpec[] = [3.5, 5.0, 6.5, 8.0].map((fz) => ({
+  position: [8.95, 17.5, fz] as [number, number, number],
+  scale: [0.22, 34.0, 0.12] as [number, number, number],
+}));
 
 export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
   position = [-40.0, 0, 0.0],
@@ -104,6 +138,24 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
     { num: 8, label: 'Floor 8 — AI & Research', y: 29.44, height: 3.6 },
     { num: 9, label: 'Roof — Observatory', y: 33.04, height: 4.2 },
   ], []);
+
+  const floorSlabInstances = useMemo(
+    () =>
+      floorLevels.slice(1).map((fl) => ({
+        position: [0, fl.y + 0.12, 0] as [number, number, number],
+        scale: [17.7, 0.24, 17.7] as [number, number, number],
+      })),
+    [floorLevels]
+  );
+
+  const floorSoffitInstances = useMemo(
+    () =>
+      floorLevels.slice(1).map((fl) => ({
+        position: [0, fl.y - 0.04, 0] as [number, number, number],
+        scale: [17.5, 0.08, 17.5] as [number, number, number],
+      })),
+    [floorLevels]
+  );
 
   const activeHighlightedFloor = floorLevels.find(
     (fl) => fl.num === selectedFloor
@@ -213,23 +265,11 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
           <primitive object={materials.lobbyGlass} attach="material" />
         </mesh>
 
-        {/* Projecting Warm Bronze Horizontal Floor Slab Fascias (Floors 1 to Roof) */}
-        {floorLevels.slice(1).map((fl) => (
-          <group key={`floor-slab-${fl.num}`} position={[0, fl.y, 0]}>
-            {/* Projecting Bronze Slab Cornice Reveal */}
-            <mesh position={[0, 0.12, 0]}>
-              <boxGeometry args={[17.7, 0.24, 17.7]} />
-              <primitive object={materials.warmBronze} attach="material" />
-            </mesh>
-            {/* Subtle Bronze Under-Soffit Reveal (LOD) */}
-            {!isFarView && (
-              <mesh position={[0, -0.04, 0]}>
-                <boxGeometry args={[17.5, 0.08, 17.5]} />
-                <primitive object={materials.darkMullions} attach="material" />
-              </mesh>
-            )}
-          </group>
-        ))}
+        {/* Projecting Warm Bronze Horizontal Floor Slab Fascias (Instanced) */}
+        <InstancedBoxBatch items={floorSlabInstances} material={materials.warmBronze} />
+        {!isFarView && (
+          <InstancedBoxBatch items={floorSoffitInstances} material={materials.darkMullions} />
+        )}
 
         {/* ======================================================== */}
         {/* 4. MONOLITHIC DARK CHARCOAL SHEAR WALL & PARABOLIC CUTOUT*/}
@@ -247,50 +287,20 @@ export const SkillsTowerBuilding: React.FC<SkillsTowerBuildingProps> = ({
           <primitive object={materials.darkCharcoalFrame} attach="material" />
         </mesh>
 
-        {/* Primary Facade Sweeping Parabolic Curved Cutout Cladding */}
-        {/* Stepped sculptural arches forming the sweeping elliptical cutout (Ref Image) */}
-        {[
-          { y: 3.5, w: 5.4, x: -6.0, z: 8.9 },
-          { y: 7.5, w: 4.8, x: -6.3, z: 8.9 },
-          { y: 11.5, w: 4.2, x: -6.6, z: 8.9 },
-          { y: 15.5, w: 3.8, x: -6.8, z: 8.9 },
-          { y: 19.5, w: 3.6, x: -6.9, z: 8.9 },
-          { y: 23.5, w: 4.0, x: -6.7, z: 8.9 },
-          { y: 27.5, w: 4.6, x: -6.4, z: 8.9 },
-          { y: 31.5, w: 5.6, x: -5.9, z: 8.9 },
-        ].map((arch, idx) => (
-          <mesh key={`curved-shell-${idx}`} position={[arch.x, arch.y, arch.z]}>
-            <boxGeometry args={[arch.w, 3.8, 0.65]} />
-            <primitive object={materials.darkCharcoalFrame} attach="material" />
-          </mesh>
-        ))}
+        {/* Primary Facade Sweeping Parabolic Curved Cutout Cladding (Instanced) */}
+        <InstancedBoxBatch items={_skillsCurvedShellInstances} material={materials.darkCharcoalFrame} />
 
-        {/* Inner Bronze Edge Trim tracing the sweeping curve (LOD) */}
-        {!isFarView && [
-          { y: 3.5, x: -3.2, z: 9.05 },
-          { y: 7.5, x: -3.8, z: 9.05 },
-          { y: 11.5, x: -4.4, z: 9.05 },
-          { y: 15.5, x: -4.8, z: 9.05 },
-          { y: 19.5, x: -5.0, z: 9.05 },
-          { y: 23.5, x: -4.6, z: 9.05 },
-          { y: 27.5, x: -4.0, z: 9.05 },
-          { y: 31.5, x: -3.0, z: 9.05 },
-        ].map((trim, idx) => (
-          <mesh key={`bronze-curve-trim-${idx}`} position={[trim.x, trim.y, trim.z]}>
-            <boxGeometry args={[0.22, 3.8, 0.15]} />
-            <primitive object={materials.warmBronze} attach="material" />
-          </mesh>
-        ))}
+        {/* Inner Bronze Edge Trim tracing the sweeping curve (Instanced, LOD) */}
+        {!isFarView && (
+          <InstancedBoxBatch items={_skillsBronzeTrimInstances} material={materials.warmBronze} />
+        )}
 
         {/* ======================================================== */}
         {/* 5. RIGHT-FLANK VERTICAL BRONZE ARCHITECTURAL FINS (LOD)  */}
         {/* ======================================================== */}
-        {!isFarView && [3.5, 5.0, 6.5, 8.0].map((fz) => (
-          <mesh key={`right-fin-${fz}`} position={[8.95, 17.5, fz]}>
-            <boxGeometry args={[0.22, 34.0, 0.12]} />
-            <primitive object={materials.verticalFins} attach="material" />
-          </mesh>
-        ))}
+        {!isFarView && (
+          <InstancedBoxBatch items={_skillsRightFinInstances} material={materials.verticalFins} />
+        )}
 
         {/* ======================================================== */}
         {/* 6. INTERACTIVE 3D FLOOR HIGHLIGHT BAND                   */}

@@ -46,7 +46,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Verify that all parcels are 100% contained within their parent block's buildableBounds.
   // =========================================================================
   let test1Passed = true;
-  let test1Failures: string[] = [];
+  const test1Failures: string[] = [];
   const blockMap = new Map<string, BlockBoundary>(blocks.map((b) => [b.id, b]));
 
   for (const parcel of allParcels) {
@@ -90,7 +90,7 @@ export function validateCityAlignment(): CityValidationReport {
   // In fact, with 3.0m sidewalk, parcels must be at least 8.0m away from centerlines.
   // =========================================================================
   let test2Passed = true;
-  let test2Failures: string[] = [];
+  const test2Failures: string[] = [];
   const { avenueXs, streetZs } = CITY_LAYOUT_CONFIG.grid;
   const minRequiredDistance = CITY_LAYOUT_CONFIG.roadWidth / 2 + CITY_LAYOUT_CONFIG.sidewalkWidth - 1e-4; // 8.0m
 
@@ -140,7 +140,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Parcels must NOT intrude into the 3.0m sidewalk perimeter corridor.
   // =========================================================================
   let test3Passed = true;
-  let test3Failures: string[] = [];
+  const test3Failures: string[] = [];
 
   for (const parcel of allParcels) {
     const parentBlock = blockMap.get(parcel.blockId)!;
@@ -175,7 +175,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Distinct parcels must not overlap, and within the same block have ≥ 0.8m gap.
   // =========================================================================
   let test4Passed = true;
-  let test4Failures: string[] = [];
+  const test4Failures: string[] = [];
 
   // Group by blockId to check intra-block separation
   const blockParcelsMap = new Map<string, ParcelData[]>();
@@ -227,7 +227,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Road segments must start and end at intersection boundaries without gaps or double-coverage.
   // =========================================================================
   let test5Passed = true;
-  let test5Failures: string[] = [];
+  const test5Failures: string[] = [];
   const halfRoad = CITY_LAYOUT_CONFIG.roadWidth / 2;
 
   for (const seg of roadSegments) {
@@ -282,7 +282,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Crosswalks must be perpendicular to travel lane, connect sidewalks, and have stop bars.
   // =========================================================================
   let test6Passed = true;
-  let test6Failures: string[] = [];
+  const test6Failures: string[] = [];
 
   for (const cw of crosswalks) {
     // Check approach alignment
@@ -327,7 +327,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Outer block perimeters must flush against road segments.
   // =========================================================================
   let test7Passed = true;
-  let test7Failures: string[] = [];
+  const test7Failures: string[] = [];
 
   for (const b of blocks) {
     const swWidthX = b.buildableBounds.minX - b.outerBounds.minX;
@@ -353,7 +353,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Entrances must be on sidewalk-facing edges and accessible from sidewalks.
   // =========================================================================
   let test8Passed = true;
-  let test8Failures: string[] = [];
+  const test8Failures: string[] = [];
 
   for (const parcel of allParcels) {
     const [ex, ez] = parcel.entrancePosition;
@@ -385,7 +385,7 @@ export function validateCityAlignment(): CityValidationReport {
   // Zero background parcels may intrude into the central 3x3 portfolio district (|X| <= 45, |Z| <= 45).
   // =========================================================================
   let test9Passed = true;
-  let test9Failures: string[] = [];
+  const test9Failures: string[] = [];
 
   for (const parcel of allParcels) {
     if (Math.abs(parcel.center[0]) <= 45 && Math.abs(parcel.center[1]) <= 45) {
@@ -418,7 +418,7 @@ export function validateCityAlignment(): CityValidationReport {
   const centralAvenues = [-60, -20, 20, 60];
   const centralStreets = [-60, -20, 20, 60];
   let test10Passed = true;
-  let test10Failures: string[] = [];
+  const test10Failures: string[] = [];
 
   for (const ca of centralAvenues) {
     if (!CITY_LAYOUT_CONFIG.grid.avenueXs.includes(ca)) {

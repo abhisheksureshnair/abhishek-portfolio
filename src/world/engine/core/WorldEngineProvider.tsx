@@ -22,14 +22,13 @@ export const WorldEngineProvider: React.FC<WorldEngineProviderProps> = ({ childr
   const stepAccumRef = useRef(0);
   const telemetryAccumRef = useRef(0);
 
-  if (!worldEngineRef.current) {
-    worldEngineRef.current = new WorldEngine();
-    worldEngineRef.current.initialize();
-  }
-
   useEffect(() => {
+    if (!worldEngineRef.current) {
+      const we = new WorldEngine();
+      we.initialize();
+      worldEngineRef.current = we;
+    }
     const we = worldEngineRef.current;
-    if (!we) return;
 
     if (physicsEngine && physicsStatus === 'ready') {
       we.chunkManager.attachPhysicsHooks({

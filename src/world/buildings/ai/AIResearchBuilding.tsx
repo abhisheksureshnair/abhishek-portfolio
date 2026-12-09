@@ -10,6 +10,7 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface AIResearchBuildingProps {
   position?: [number, number, number];
@@ -38,6 +39,28 @@ interface AIResearchBuildingProps {
 // Pre-allocated static geometries for zero-allocation hover / selection highlights
 const _aiHighlightPlaneGeo = new THREE.PlaneGeometry(24.2, 24.2);
 const _aiHighlightEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(24.2, 0.1, 24.2));
+
+const _aiEastBandInstances: BoxInstanceSpec[] = [-4.5, 0.0, 4.5].map((yOffset) => ({
+  position: [0, yOffset, 0] as [number, number, number],
+  scale: [6.9, 0.35, 14.1] as [number, number, number],
+}));
+
+const _aiEastCyanRibbonInstances: BoxInstanceSpec[] = [
+  { position: [-3.38, 0, -7.02], scale: [0.12, 17.8, 0.12] },
+  { position: [3.38, 0, -7.02], scale: [0.12, 17.8, 0.12] },
+  { position: [0, -8.95, -7.02], scale: [6.85, 0.1, 0.12] },
+];
+
+const _aiHudCyanInstances: BoxInstanceSpec[] = [
+  { position: [0, 2.9, -5.53], scale: [6.4, 0.12, 0.08] },
+  { position: [0, -2.9, -5.53], scale: [6.4, 0.12, 0.08] },
+  { position: [0, 4.02, 0], scale: [6.5, 0.08, 10.5] },
+];
+
+const _aiHudBlueInstances: BoxInstanceSpec[] = [
+  { position: [-3.15, 0, -5.53], scale: [0.12, 5.8, 0.08] },
+  { position: [3.15, 0, -5.53], scale: [0.12, 5.8, 0.08] },
+];
 
 export const AIResearchBuilding: React.FC<AIResearchBuildingProps> = ({
   position = [0.0, 0, 40.0],
@@ -146,13 +169,8 @@ export const AIResearchBuilding: React.FC<AIResearchBuildingProps> = ({
           <primitive object={materials.curtainGlassBlueGray} attach="material" />
         </mesh>
 
-        {/* Horizontal Titanium Floor Band Reveals */}
-        {[-4.5, 0.0, 4.5].map((yOffset, idx) => (
-          <mesh key={`east-band-${idx}`} position={[0, yOffset, 0]}>
-            <boxGeometry args={[6.9, 0.35, 14.1]} />
-            <primitive object={materials.titaniumMid} attach="material" />
-          </mesh>
-        ))}
+        {/* Horizontal Titanium Floor Band Reveals (Instanced) */}
+        <InstancedBoxBatch items={_aiEastBandInstances} material={materials.titaniumMid} />
 
         {/* North Face Signage Monolith Panel (Facing Entrance Plaza) */}
         <mesh position={[0, -0.5, -7.02]} rotation={[0, Math.PI, 0]} receiveShadow>
@@ -160,26 +178,12 @@ export const AIResearchBuilding: React.FC<AIResearchBuildingProps> = ({
           <primitive object={materials.monolithSignTexture} attach="material" />
         </mesh>
 
-        {/* Vertical Glowing Neon Contour Ribbons (Cyan / Blue) framing East Monolith */}
-        {/* Left vertical edge */}
-        <mesh position={[-3.38, 0, -7.02]}>
-          <boxGeometry args={[0.12, 17.8, 0.12]} />
-          <primitive object={materials.neonRibbonCyan} attach="material" />
-        </mesh>
-        {/* Right vertical edge */}
-        <mesh position={[3.38, 0, -7.02]}>
-          <boxGeometry args={[0.12, 17.8, 0.12]} />
-          <primitive object={materials.neonRibbonCyan} attach="material" />
-        </mesh>
+        {/* Vertical Glowing Neon Contour Ribbons (Instanced Cyan) */}
+        <InstancedBoxBatch items={_aiEastCyanRibbonInstances} material={materials.neonRibbonCyan} />
         {/* Top horizontal roof edge */}
         <mesh position={[0, 8.98, -7.02]}>
           <boxGeometry args={[6.85, 0.14, 0.12]} />
           <primitive object={materials.neonRibbonBlue} attach="material" />
-        </mesh>
-        {/* Bottom edge glow */}
-        <mesh position={[0, -8.95, -7.02]}>
-          <boxGeometry args={[6.85, 0.1, 0.12]} />
-          <primitive object={materials.neonRibbonCyan} attach="material" />
         </mesh>
 
         {/* East Monolith Roof Parapet & Low-Profile Penthouse */}
@@ -215,37 +219,14 @@ export const AIResearchBuilding: React.FC<AIResearchBuildingProps> = ({
             <primitive object={materials.holographicHudScreen} attach="material" />
           </mesh>
 
-          {/* Surrounding Neon Contour Ribbon around the HUD screen */}
-          {/* Top border */}
-          <mesh position={[0, 2.9, -5.53]}>
-            <boxGeometry args={[6.4, 0.12, 0.08]} />
-            <primitive object={materials.neonRibbonCyan} attach="material" />
-          </mesh>
-          {/* Bottom border */}
-          <mesh position={[0, -2.9, -5.53]}>
-            <boxGeometry args={[6.4, 0.12, 0.08]} />
-            <primitive object={materials.neonRibbonCyan} attach="material" />
-          </mesh>
-          {/* Left border */}
-          <mesh position={[-3.15, 0, -5.53]}>
-            <boxGeometry args={[0.12, 5.8, 0.08]} />
-            <primitive object={materials.neonRibbonBlue} attach="material" />
-          </mesh>
-          {/* Right border */}
-          <mesh position={[3.15, 0, -5.53]}>
-            <boxGeometry args={[0.12, 5.8, 0.08]} />
-            <primitive object={materials.neonRibbonBlue} attach="material" />
-          </mesh>
+          {/* Surrounding Neon Contour Ribbon & Roof Crown Ribbon (Instanced) */}
+          <InstancedBoxBatch items={_aiHudCyanInstances} material={materials.neonRibbonCyan} />
+          <InstancedBoxBatch items={_aiHudBlueInstances} material={materials.neonRibbonBlue} />
 
           {/* Roof Terrace / Clean Penthouse */}
           <mesh position={[0, 3.8, 0]}>
             <boxGeometry args={[6.4, 0.4, 10.4]} />
             <primitive object={materials.titaniumMid} attach="material" />
-          </mesh>
-          {/* Illuminated Roof Crown Ribbon */}
-          <mesh position={[0, 4.02, 0]}>
-            <boxGeometry args={[6.5, 0.08, 10.5]} />
-            <primitive object={materials.neonRibbonCyan} attach="material" />
           </mesh>
         </group>
 

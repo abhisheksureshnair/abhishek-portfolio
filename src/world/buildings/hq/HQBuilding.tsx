@@ -9,6 +9,7 @@ import { HQLobbyInterior } from './HQLobbyInterior';
 import { PORTFOLIO_HQ_METADATA } from './hqMetadata';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface HQBuildingProps {
   onInteract?: (metadata: typeof PORTFOLIO_HQ_METADATA) => void;
@@ -32,6 +33,70 @@ interface HQBuildingProps {
 // Pre-allocated static geometries for zero-allocation hover / selection highlights
 const _hqHighlightPlaneGeo = new THREE.PlaneGeometry(24.2, 24.2);
 const _hqHighlightEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(24.0, 0.12, 24.0));
+
+const _hqLobbyFramingInstances: BoxInstanceSpec[] = [
+  ...[-8, -6, -4, 4, 6, 8].map((mx) => ({
+    position: [mx, 0, 4.29] as [number, number, number],
+    scale: [0.08, 8.2, 0.12] as [number, number, number],
+  })),
+  { position: [0, -0.7, 4.29], scale: [19.8, 0.08, 0.12] },
+];
+
+const _hqCanopyLightInstances: BoxInstanceSpec[] = [-3, -1, 1, 3].map((lx) => ({
+  position: [lx, 8.13, 1.2] as [number, number, number],
+  scale: [0.12, 0.04, 0.12] as [number, number, number],
+}));
+
+const _hqTowerFramingInstances: BoxInstanceSpec[] = [
+  ...[8, 12, 16, 20, 24, 28].map((fy) => ({
+    position: [0, fy, 0] as [number, number, number],
+    scale: [17.15, 0.24, 15.15] as [number, number, number],
+  })),
+  // Rooftop parapets (offset [0, 28.0, -3.5] baked into tower-local coords)
+  { position: [0, 28.5, -7.5], scale: [16.6, 1.0, 0.2] },
+  { position: [0, 28.5, 0.5], scale: [16.6, 1.0, 0.2] },
+  { position: [8.3, 28.5, -3.5], scale: [0.2, 1.0, 8.0] },
+  { position: [-8.3, 28.5, -3.5], scale: [0.2, 1.0, 8.0] },
+];
+
+const _hqCopingSteelInstances: BoxInstanceSpec[] = [
+  { position: [0, 1.02, 4.0], scale: [16.7, 0.05, 0.26] },
+  { position: [0, 1.02, -4.0], scale: [16.7, 0.05, 0.26] },
+  { position: [8.3, 1.02, 0], scale: [0.26, 0.05, 8.1] },
+  { position: [-8.3, 1.02, 0], scale: [0.26, 0.05, 8.1] },
+];
+
+const _hqChillerCowlInstances: BoxInstanceSpec[] = [
+  { position: [-5.0, 1.64, 0.6], scale: [0.55, 0.08, 0.55] },
+  { position: [-3.4, 1.64, 0.6], scale: [0.55, 0.08, 0.55] },
+  { position: [3.4, 1.64, 0.6], scale: [0.55, 0.08, 0.55] },
+  { position: [5.0, 1.64, 0.6], scale: [0.55, 0.08, 0.55] },
+];
+
+const _hqWestFramingInstances: BoxInstanceSpec[] = [
+  ...[4, 8, 12, 16, 20].map((fy) => ({
+    position: [0, fy, 0] as [number, number, number],
+    scale: [5.15, 0.22, 13.15] as [number, number, number],
+  })),
+  { position: [0, 20.7, 6.3], scale: [4.6, 1.0, 0.06] },
+  { position: [0, 20.7, -6.3], scale: [4.6, 1.0, 0.06] },
+  { position: [-2.35, 20.7, 0], scale: [0.06, 1.0, 12.6] },
+];
+
+const _hqWestFinInstances: BoxInstanceSpec[] = [-5, -2.5, 0, 2.5, 5].map((fz) => ({
+  position: [-2.75, 10.0, fz] as [number, number, number],
+  scale: [0.55, 19.6, 0.08] as [number, number, number],
+}));
+
+const _hqBollardPostInstances: BoxInstanceSpec[] = [-10, -7.5, -5, -2.5, 2.5, 5, 10].map((bx) => ({
+  position: [bx, 0.62, 11.6] as [number, number, number],
+  scale: [0.09, 0.84, 0.09] as [number, number, number],
+}));
+
+const _hqBollardCapInstances: BoxInstanceSpec[] = [-10, -7.5, -5, -2.5, 2.5, 5, 10].map((bx) => ({
+  position: [bx, 1.02, 11.6] as [number, number, number],
+  scale: [0.095, 0.06, 0.095] as [number, number, number],
+}));
 
 export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
   const materials = useMemo(() => getSharedHQMaterials(), []);
@@ -199,19 +264,8 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
           <primitive object={materials.whiteLimestone} attach="material" />
         </mesh>
 
-        {/* Vertical Structural Charcoal Mullions */}
-        {[-8, -6, -4, 4, 6, 8].map((mx) => (
-          <mesh key={`mullion-${mx}`} position={[mx, 0, 4.29]}>
-            <boxGeometry args={[0.08, 8.2, 0.12]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
-
-        {/* Horizontal Door Transom Bar at 3.4m */}
-        <mesh position={[0, -0.7, 4.29]}>
-          <boxGeometry args={[19.8, 0.08, 0.12]} />
-          <primitive object={materials.structuralFraming} attach="material" />
-        </mesh>
+        {/* Vertical Structural Charcoal Mullions & Horizontal Transom Bar (Instanced) */}
+        <InstancedBoxBatch items={_hqLobbyFramingInstances} material={materials.structuralFraming} />
       </group>
 
       {/* ======================================================== */}
@@ -242,13 +296,10 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
           <primitive object={materials.structuralFraming} attach="material" />
         </mesh>
 
-        {/* Underside Canopy LED Downlight Array */}
-        {!isFarView && [-3, -1, 1, 3].map((lx) => (
-          <mesh key={`canopy-light-${lx}`} position={[lx, 8.13, 1.2]}>
-            <cylinderGeometry args={[0.12, 0.12, 0.04, 12]} />
-            <primitive object={materials.canopyLettering} attach="material" />
-          </mesh>
-        ))}
+        {/* Underside Canopy LED Downlight Array (Instanced) */}
+        {!isFarView && (
+          <InstancedCylinderBatch items={_hqCanopyLightInstances} material={materials.canopyLettering} />
+        )}
 
         {/* Main Entrance Architectural Identification Signage (Phase 2.3) */}
         <BuildingSignage
@@ -374,13 +425,8 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
           <primitive object={materials.whiteLimestone} attach="material" />
         </mesh>
 
-        {/* Horizontal Floor Slab Reveal Bands (Every 4.0m above lobby ceiling) */}
-        {[8, 12, 16, 20, 24, 28].map((fy) => (
-          <mesh key={`slab-${fy}`} position={[0, fy, 0]}>
-            <boxGeometry args={[17.15, 0.24, 15.15]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
+        {/* Horizontal Floor Slab Reveal Bands & Rooftop Parapets (Instanced) */}
+        <InstancedBoxBatch items={_hqTowerFramingInstances} material={materials.structuralFraming} />
 
         {/* Storey 6 (Height 20m - 24m) */}
         <mesh position={[0, 22.0, 0]} castShadow receiveShadow>
@@ -417,44 +463,8 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
 
         {/* Tower Rooftop Architectural Crown & Louvered Parapet (Mounted flush at roof slab Y = 28.0m) */}
         <group position={[0, 28.0, -3.5]}>
-          {/* North Parapet */}
-          <mesh position={[0, 0.5, -4.0]}>
-            <boxGeometry args={[16.6, 1.0, 0.20]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-          {/* South Parapet */}
-          <mesh position={[0, 0.5, 4.0]}>
-            <boxGeometry args={[16.6, 1.0, 0.20]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-          {/* East Parapet */}
-          <mesh position={[8.3, 0.5, 0]}>
-            <boxGeometry args={[0.20, 1.0, 8.0]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-          {/* West Parapet */}
-          <mesh position={[-8.3, 0.5, 0]}>
-            <boxGeometry args={[0.20, 1.0, 8.0]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-
-          {/* Parapet Coping Trim Cap */}
-          <mesh position={[0, 1.02, 4.0]}>
-            <boxGeometry args={[16.7, 0.05, 0.26]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
-          <mesh position={[0, 1.02, -4.0]}>
-            <boxGeometry args={[16.7, 0.05, 0.26]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
-          <mesh position={[8.3, 1.02, 0]}>
-            <boxGeometry args={[0.26, 0.05, 8.1]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
-          <mesh position={[-8.3, 1.02, 0]}>
-            <boxGeometry args={[0.26, 0.05, 8.1]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
+          {/* Parapet Coping Trim Cap (Instanced) */}
+          <InstancedBoxBatch items={_hqCopingSteelInstances} material={materials.stainlessSteel} />
 
           {/* TASK 3: Parapet-Mounted Rooftop Identification Signage (Visible from elevated / aerial views) */}
           <BuildingSignage
@@ -480,37 +490,15 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
           </mesh>
 
           {/* Sleek Modular Rooftop HVAC Chillers with Acoustic Louvers */}
-          <group position={[-4.2, 0.8, 0.6]}>
-            <mesh receiveShadow>
-              <boxGeometry args={[3.4, 1.6, 2.8]} />
-              <primitive object={materials.roofMechanical} attach="material" />
-            </mesh>
-            {/* Chiller Fan Cowls */}
-            <mesh position={[-0.8, 0.84, 0]}>
-              <cylinderGeometry args={[0.55, 0.55, 0.08, 16]} />
-              <primitive object={materials.structuralFraming} attach="material" />
-            </mesh>
-            <mesh position={[0.8, 0.84, 0]}>
-              <cylinderGeometry args={[0.55, 0.55, 0.08, 16]} />
-              <primitive object={materials.structuralFraming} attach="material" />
-            </mesh>
-          </group>
-
-          <group position={[4.2, 0.8, 0.6]}>
-            <mesh receiveShadow>
-              <boxGeometry args={[3.4, 1.6, 2.8]} />
-              <primitive object={materials.roofMechanical} attach="material" />
-            </mesh>
-            {/* Chiller Fan Cowls */}
-            <mesh position={[-0.8, 0.84, 0]}>
-              <cylinderGeometry args={[0.55, 0.55, 0.08, 16]} />
-              <primitive object={materials.structuralFraming} attach="material" />
-            </mesh>
-            <mesh position={[0.8, 0.84, 0]}>
-              <cylinderGeometry args={[0.55, 0.55, 0.08, 16]} />
-              <primitive object={materials.structuralFraming} attach="material" />
-            </mesh>
-          </group>
+          <mesh position={[-4.2, 0.8, 0.6]} receiveShadow>
+            <boxGeometry args={[3.4, 1.6, 2.8]} />
+            <primitive object={materials.roofMechanical} attach="material" />
+          </mesh>
+          <mesh position={[4.2, 0.8, 0.6]} receiveShadow>
+            <boxGeometry args={[3.4, 1.6, 2.8]} />
+            <primitive object={materials.roofMechanical} attach="material" />
+          </mesh>
+          <InstancedCylinderBatch items={_hqChillerCowlInstances} material={materials.structuralFraming} />
         </group>
       </group>
 
@@ -525,40 +513,16 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
           <primitive object={materials.curtainGlass} attach="material" />
         </mesh>
 
-        {/* Floor Reveal Bands */}
-        {[4, 8, 12, 16, 20].map((fy) => (
-          <mesh key={`west-slab-${fy}`} position={[0, fy, 0]}>
-            <boxGeometry args={[5.15, 0.22, 13.15]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
+        {/* Floor Reveal Bands & Perimeter Safety Railing (Instanced) */}
+        <InstancedBoxBatch items={_hqWestFramingInstances} material={materials.structuralFraming} />
 
-        {/* Aerodynamic Vertical Solar Shading Fins (Along West Facade at X = -2.6m) */}
-        {[-5, -2.5, 0, 2.5, 5].map((fz) => (
-          <mesh key={`fin-${fz}`} position={[-2.75, 10.0, fz]}>
-            <boxGeometry args={[0.55, 19.6, 0.08]} />
-            <primitive object={materials.verticalFins} attach="material" />
-          </mesh>
-        ))}
+        {/* Aerodynamic Vertical Solar Shading Fins (Instanced) */}
+        <InstancedBoxBatch items={_hqWestFinInstances} material={materials.verticalFins} />
 
         {/* Level 6 Stepped Rooftop Garden Terrace (at Y = 20.2m) */}
         <mesh position={[0, 20.1, 0]} receiveShadow>
           <boxGeometry args={[4.8, 0.20, 12.8]} />
           <primitive object={materials.granitePavers} attach="material" />
-        </mesh>
-
-        {/* Dark Architectural Perimeter Safety Railing */}
-        <mesh position={[0, 20.7, 6.3]}>
-          <boxGeometry args={[4.6, 1.0, 0.06]} />
-          <primitive object={materials.structuralFraming} attach="material" />
-        </mesh>
-        <mesh position={[0, 20.7, -6.3]}>
-          <boxGeometry args={[4.6, 1.0, 0.06]} />
-          <primitive object={materials.structuralFraming} attach="material" />
-        </mesh>
-        <mesh position={[-2.35, 20.7, 0]}>
-          <boxGeometry args={[0.06, 1.0, 12.6]} />
-          <primitive object={materials.structuralFraming} attach="material" />
         </mesh>
       </group>
 
@@ -583,19 +547,13 @@ export const HQBuilding: React.FC<HQBuildingProps> = ({ onInteract }) => {
         secondaryTitle="FULL STACK • WEB • MOBILE"
       />
 
-      {/* Stainless Steel / Bronze Entrance Bollards along Sidewalk Edge (LOD) */}
-      {!isFarView && [-10, -7.5, -5, -2.5, 2.5, 5, 10].map((bx) => (
-        <group key={`bollard-${bx}`} position={[bx, 0.20, 11.6]}>
-          <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.09, 0.09, 0.84, 16]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
-          <mesh position={[0, 0.82, 0]}>
-            <cylinderGeometry args={[0.095, 0.095, 0.06, 16]} />
-            <primitive object={materials.canopyLettering} attach="material" />
-          </mesh>
-        </group>
-      ))}
+      {/* Stainless Steel / Bronze Entrance Bollards along Sidewalk Edge (Instanced, LOD) */}
+      {!isFarView && (
+        <>
+          <InstancedCylinderBatch items={_hqBollardPostInstances} material={materials.stainlessSteel} />
+          <InstancedCylinderBatch items={_hqBollardCapInstances} material={materials.canopyLettering} />
+        </>
+      )}
 
       {/* ======================================================== */}
       {/* 9. SUBTLE ARCHITECTURAL FACADE UPLIGHTS & ACCENT GLOW    */}

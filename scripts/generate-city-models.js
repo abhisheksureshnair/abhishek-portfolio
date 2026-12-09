@@ -215,7 +215,7 @@ async function createLandmarkTower() {
   root.add(canopyEdge);
 
   // Entrance Columns
-  for (let x of [-4.5, 4.5]) {
+  for (const x of [-4.5, 4.5]) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 5.2, 8), matDarkSteel);
     col.position.set(x, 2.6, 9.8);
     root.add(col);
@@ -227,8 +227,8 @@ async function createLandmarkTower() {
   root.add(shaft);
 
   // Vertical Architectural Aerodynamic Fins (4 Corners)
-  for (let x of [-6.8, 6.8]) {
-    for (let z of [-6.8, 6.8]) {
+  for (const x of [-6.8, 6.8]) {
+    for (const z of [-6.8, 6.8]) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 22, 0.8), matDarkSteel);
       fin.position.set(x, 17, z);
       root.add(fin);
@@ -261,7 +261,7 @@ async function createLandmarkTower() {
   root.add(roofBox);
 
   // Dual Communications Satellite Dishes
-  for (let x of [-2.2, 2.2]) {
+  for (const x of [-2.2, 2.2]) {
     const dishMount = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.8, 6), matDarkMetal);
     dishMount.position.set(x, 35.5, -1.8);
     root.add(dishMount);
@@ -336,7 +336,7 @@ async function createMediaMidRise() {
   root.add(ribbonWin);
 
   // Rooftop AC Chiller Units & Ducts
-  for (let z of [-3, 2]) {
+  for (const z of [-3, 2]) {
     const chiller = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 2.8), matDarkSteel);
     chiller.position.set(-3.5, 23.1, z);
     root.add(chiller);
@@ -393,7 +393,7 @@ async function createCyberComplex() {
   root.add(elevatorMotor);
 
   // Ground Pedestrian Colonnade Pillars
-  for (let z of [-4, 0, 4]) {
+  for (const z of [-4, 0, 4]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.5, 0.8), matDarkSteel);
     pillar.position.set(-7.5, 2.25, z);
     root.add(pillar);
@@ -431,7 +431,7 @@ async function createIndustrialBlock() {
   root.add(awning);
 
   // Hanging Lanterns along Awning (Image 1 Style)
-  for (let x of [-3.2, -1.1, 1.1, 3.2]) {
+  for (const x of [-3.2, -1.1, 1.1, 3.2]) {
     const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4), matDarkMetal);
     wire.position.set(x, 3.5, 7.5);
     root.add(wire);
@@ -458,7 +458,7 @@ async function createIndustrialBlock() {
   root.add(pipe);
 
   // External Metal Catwalk Fire Escape at 2nd & 3rd Floors
-  for (let y of [6.0, 10.5]) {
+  for (const y of [6.0, 10.5]) {
     const catwalk = new THREE.Mesh(new THREE.BoxGeometry(8, 0.2, 1.4), matDarkSteel);
     catwalk.position.set(0, y, 6.5);
     root.add(catwalk);
@@ -469,7 +469,7 @@ async function createIndustrialBlock() {
   }
 
   // AC Condenser Units on wall brackets
-  for (let [x, y] of [[2.8, 7.5], [-2.5, 12.0], [3.2, 13.5]]) {
+  for (const [x, y] of [[2.8, 7.5], [-2.5, 12.0], [3.2, 13.5]]) {
     const ac = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.6), matConcrete);
     ac.position.set(x, y, 6.3);
     root.add(ac);
@@ -625,7 +625,7 @@ async function createOverheadGantry() {
 
   // Span Width: 18m, Height: 9.5m
   // Support Columns on Sidewalks
-  for (let x of [-8.5, 8.5]) {
+  for (const x of [-8.5, 8.5]) {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.5, 0.7), matDarkSteel);
     col.position.set(x, 4.75, 0);
     root.add(col);
@@ -647,7 +647,7 @@ async function createOverheadGantry() {
   root.add(guideSign);
 
   // Directional Arrow Beacons
-  for (let x of [-3.5, 0, 3.5]) {
+  for (const x of [-3.5, 0, 3.5]) {
     const beacon = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 4), matAmberGlow);
     beacon.position.set(x, 8.7, 0.75);
     beacon.rotation.z = Math.PI;
