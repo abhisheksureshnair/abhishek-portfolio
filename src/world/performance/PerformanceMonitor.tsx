@@ -132,6 +132,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const toggleNavDebug = useWorldStore((s) => s.toggleNavDebug);
   const characterTelemetry = useWorldStore((s) => s.characterTelemetry);
   const assetTelemetry = useWorldStore((s) => s.assetTelemetry);
+  const terrainTelemetry = useWorldStore((s) => s.terrainTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -295,6 +296,12 @@ export const PerformanceMonitorHUD: React.FC = () => {
                     {assetTelemetry.sharedGeometries}G / {assetTelemetry.sharedMaterials}M ({assetTelemetry.meshoptReady ? 'Meshopt' : 'Raw'})
                   </span>
                 </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Terrain:</span>
+                  <span className="font-bold text-emerald-300">
+                    {terrainTelemetry.chunkCount} chunks ({terrainTelemetry.triangleCount.toLocaleString()} tris, {terrainTelemetry.vegetationInstances} veg)
+                  </span>
+                </div>
               </>
             )}
             {process.env.NODE_ENV !== 'production' && (
@@ -330,7 +337,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.5 Engine Telemetry
+              Phase 4.0.6 Engine Telemetry
             </div>
           </div>
         )}

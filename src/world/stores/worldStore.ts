@@ -6,6 +6,8 @@ import type { CharacterTelemetry } from '../engine/character/CharacterTypes';
 import { createDefaultCharacterTelemetry } from '../engine/character/CharacterTelemetry';
 import type { AssetTelemetry } from '../engine/assets/AssetTypes';
 import { createDefaultAssetTelemetry } from '../engine/assets/AssetTelemetry';
+import type { TerrainTelemetry } from '../engine/terrain/TerrainTypes';
+import { createDefaultTerrainTelemetry } from '../engine/terrain/TerrainTelemetry';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -173,6 +175,7 @@ export interface WorldState {
   isAutoWalking: boolean;
   characterTelemetry: CharacterTelemetry;
   assetTelemetry: AssetTelemetry;
+  terrainTelemetry: TerrainTelemetry;
   setPhysicsBackend: (backend: PhysicsBackend) => void;
   togglePhysicsBackend: () => void;
   togglePhysicsDebug: () => void;
@@ -182,6 +185,7 @@ export interface WorldState {
   setIsAutoWalking: (walking: boolean) => void;
   setCharacterTelemetry: (telemetry: Partial<CharacterTelemetry>) => void;
   setAssetTelemetry: (telemetry: Partial<AssetTelemetry>) => void;
+  setTerrainTelemetry: (telemetry: Partial<TerrainTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -280,6 +284,7 @@ let state: WorldState = {
   isAutoWalking: false,
   characterTelemetry: createDefaultCharacterTelemetry(),
   assetTelemetry: createDefaultAssetTelemetry(),
+  terrainTelemetry: createDefaultTerrainTelemetry(),
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -372,6 +377,8 @@ let state: WorldState = {
     update({ characterTelemetry: { ...state.characterTelemetry, ...partial } }),
   setAssetTelemetry: (partial) =>
     update({ assetTelemetry: { ...state.assetTelemetry, ...partial } }),
+  setTerrainTelemetry: (partial) =>
+    update({ terrainTelemetry: { ...state.terrainTelemetry, ...partial } }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,
