@@ -50,7 +50,7 @@ export const ContactBuildingOverlay: React.FC<ContactBuildingOverlayProps> = ({
     message: '',
     hp_source: '', // Honeypot field for bot spam trap
   });
-  const [formRenderTime] = useState<number>(Date.now());
+  const [formRenderTime] = useState<number>(() => Date.now());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [statusFeedback, setStatusFeedback] = useState<{ message: string; inquiryId?: string; deliveryStatus?: string }>({

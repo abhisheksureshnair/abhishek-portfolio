@@ -3,6 +3,8 @@ import type { NavMesh } from '@recast-navigation/core';
 import { getCityRoadNetwork } from '../../WorldConfig';
 import { getDistrictFreeRoamNavigator } from '../../avatar/districtFreeRoamNavigator';
 import { BUILDING_ENTRANCE_REGISTRY } from '../../buildings/entranceRegistry';
+import { getAllCityParcels } from '../../layout/parcelGenerator';
+import { EXPANDED_PLAYABLE_BOUNDS } from '../core/EngineConfig';
 import { NavPortalConnection } from './NavigationTypes';
 
 export interface RawNavGeometry {
@@ -161,21 +163,41 @@ export function buildExteriorNavMeshGeometry(): RawNavGeometry {
   const nav = getDistrictFreeRoamNavigator(network);
   const acc = new GeometryAccumulator();
 
-  // Walkable district ground plane aligned with Jolt district bounds
+  // Walkable district ground plane aligned with expanded playable bounds (49 blocks: Central + Zone A)
   acc.addWalkableQuad(
-    nav.bounds.minX - nav.avatarRadius,
-    nav.bounds.maxX + nav.avatarRadius,
-    nav.bounds.minZ - nav.avatarRadius,
-    nav.bounds.maxZ + nav.avatarRadius,
+    EXPANDED_PLAYABLE_BOUNDS.minX - nav.avatarRadius,
+    EXPANDED_PLAYABLE_BOUNDS.maxX + nav.avatarRadius,
+    EXPANDED_PLAYABLE_BOUNDS.minZ - nav.avatarRadius,
+    EXPANDED_PLAYABLE_BOUNDS.maxZ + nav.avatarRadius,
     0.22
   );
 
-  // Open-top obstacle walls aligned with Jolt exterior colliders
+  // Open-top obstacle walls aligned with Jolt central exterior colliders
   for (const box of nav.colliders) {
     acc.addOpenTopBoxObstacle(box.minX, box.maxX, box.minZ, box.maxZ, 0.22, 2.5);
   }
   for (const cyl of nav.circleColliders) {
     acc.addOpenTopCylinderObstacle(cyl.x, cyl.z, cyl.radius, 0.22, 2.5, 12);
+  }
+
+  // Open-top obstacle walls for Zone A parcels (matching streamed ChunkRegistry Jolt colliders)
+  const zoneAParcels = getAllCityParcels(false);
+  for (const parcel of zoneAParcels) {
+    if (
+      parcel.center[0] >= EXPANDED_PLAYABLE_BOUNDS.minX &&
+      parcel.center[0] <= EXPANDED_PLAYABLE_BOUNDS.maxX &&
+      parcel.center[1] >= EXPANDED_PLAYABLE_BOUNDS.minZ &&
+      parcel.center[1] <= EXPANDED_PLAYABLE_BOUNDS.maxZ
+    ) {
+      acc.addOpenTopBoxObstacle(
+        parcel.bounds.minX,
+        parcel.bounds.maxX,
+        parcel.bounds.minZ,
+        parcel.bounds.maxZ,
+        0.22,
+        2.5
+      );
+    }
   }
 
   return acc.build();

@@ -8,6 +8,7 @@ import { CloudLobbyInterior } from './CloudLobbyInterior';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface CloudHubBuildingProps {
   position?: [number, number, number];
@@ -40,6 +41,26 @@ const _cloudHighlightPlaneGeo = new THREE.PlaneGeometry(24.4, 24.4);
 const _cloudHighlightEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(24.4, 0.1, 24.4));
 const _cloudScreenEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(14.56, 8.56, 0.02));
 const _cloudPylonEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(3.04, 3.04, 0.02));
+
+const _cloudFinInstances: BoxInstanceSpec[] = [-8, -6.5, -5, -3.5, -2, -0.5, 1, 2.5, 4, 5.5, 7, 8.5].map((angleStep) => {
+  const rad = (angleStep / 10) * Math.PI * 0.46;
+  return {
+    position: [Math.sin(rad) * 11.25, 0, -Math.cos(rad) * 11.25] as [number, number, number],
+    scale: [0.08, 22.2, 0.35] as [number, number, number],
+    rotation: [0, -rad, 0] as [number, number, number],
+  };
+});
+
+const _cloudPlinthNeonInstances: BoxInstanceSpec[] = [
+  { position: [-11.85, 0.25, 0], scale: [0.08, 0.02, 23.6] },
+  { position: [0, 0.25, -11.85], scale: [23.6, 0.02, 0.08] },
+  { position: [0, 0.13, -11.01], scale: [12.4, 0.02, 0.04] },
+];
+
+const _cloudViaductColInstances: BoxInstanceSpec[] = [-5.0, 0, 5.0].map((pz) => ({
+  position: [0, -2.2, pz] as [number, number, number],
+  scale: [0.28, 4.2, 0.28] as [number, number, number],
+}));
 
 export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
   position = [40.0, 0, 40.0],
@@ -131,15 +152,8 @@ export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
         <primitive object={materials.granitePodium} attach="material" />
       </mesh>
 
-      {/* Recessed Ground LED Accent Strip along Plinth Edges */}
-      <mesh position={[-11.85, 0.25, 0]}>
-        <boxGeometry args={[0.08, 0.02, 23.6]} />
-        <primitive object={materials.cyanNeonGlow} attach="material" />
-      </mesh>
-      <mesh position={[0, 0.25, -11.85]}>
-        <boxGeometry args={[23.6, 0.02, 0.08]} />
-        <primitive object={materials.cyanNeonGlow} attach="material" />
-      </mesh>
+      {/* Recessed Ground LED Accent Strips along Plinth Edges & Steps */}
+      <InstancedBoxBatch items={_cloudPlinthNeonInstances} material={materials.cyanNeonGlow} />
 
       {/* Monumental Entrance Steps (North side connecting flush to sidewalk at Z = -11.9m) */}
       <group position={[0, 0, -11.0]}>
@@ -150,10 +164,6 @@ export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
         <mesh position={[0, 0.18, 0.2]} receiveShadow>
           <boxGeometry args={[12.4, 0.12, 1.0]} />
           <primitive object={materials.granitePodium} attach="material" />
-        </mesh>
-        <mesh position={[0, 0.13, -0.01]}>
-          <boxGeometry args={[12.4, 0.02, 0.04]} />
-          <primitive object={materials.cyanNeonGlow} attach="material" />
         </mesh>
       </group>
 
@@ -224,18 +234,8 @@ export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
           <primitive object={materials.titaniumGraphite} attach="material" />
         </mesh>
 
-        {/* Vertical Silver Architectural Fins / Mullions (Reference Photo) */}
-        {[-8, -6.5, -5, -3.5, -2, -0.5, 1, 2.5, 4, 5.5, 7, 8.5].map((angleStep, idx) => {
-          const rad = (angleStep / 10) * Math.PI * 0.46;
-          const fx = Math.sin(rad) * 11.25;
-          const fz = -Math.cos(rad) * 11.25;
-          return (
-            <mesh key={`fin-${idx}`} position={[fx, 0, fz]} rotation={[0, -rad, 0]}>
-              <boxGeometry args={[0.08, 22.2, 0.35]} />
-              <primitive object={materials.structuralSilver} attach="material" />
-            </mesh>
-          );
-        })}
+        {/* Vertical Silver Architectural Fins / Mullions (Instanced) */}
+        <InstancedBoxBatch items={_cloudFinInstances} material={materials.structuralSilver} />
 
         {/* Sloping Parabolic Crown Rim along Roofline (Reflecting sweeping photo curve) */}
         <mesh position={[0, 11.1, 0]} rotation={[0.08, 0, 0.12]}>
@@ -341,13 +341,8 @@ export const CloudHubBuilding: React.FC<CloudHubBuildingProps> = ({
           <primitive object={materials.structuralSilver} attach="material" />
         </mesh>
 
-        {/* Underside Structural Pilotis Columns (Stainless Steel) */}
-        {[-5.0, 0, 5.0].map((pz, idx) => (
-          <mesh key={`viaduct-col-${idx}`} position={[0, -2.2, pz]}>
-            <cylinderGeometry args={[0.28, 0.28, 4.2, 16]} />
-            <primitive object={materials.structuralSilver} attach="material" />
-          </mesh>
-        ))}
+        {/* Underside Structural Pilotis Columns (Stainless Steel, Instanced) */}
+        <InstancedCylinderBatch items={_cloudViaductColInstances} material={materials.structuralSilver} />
 
         {/* Warm Underside Hospitality Lighting under Viaduct Walkway */}
         <pointLight color="#fef3c7" intensity={1.8} distance={10.0} position={[0, -1.8, 0]} />

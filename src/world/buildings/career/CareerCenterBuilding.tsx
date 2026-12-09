@@ -9,6 +9,32 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
+
+const _careerAtriumMullionInstances: BoxInstanceSpec[] = [-3.0, -1.0, 1.0, 3.0].map((mz) => ({
+  position: [0.05, 0, mz] as [number, number, number],
+  scale: [0.12, 8.2, 0.12] as [number, number, number],
+}));
+
+const _careerWingMullionNorthInstances: BoxInstanceSpec[] = [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map((mx) => ({
+  position: [mx, 12.6, 3.4] as [number, number, number],
+  scale: [0.14, 25.2, 0.12] as [number, number, number],
+}));
+
+const _careerWingMullionSouthInstances: BoxInstanceSpec[] = [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map((mx) => ({
+  position: [mx, 12.6, -3.4] as [number, number, number],
+  scale: [0.14, 25.2, 0.12] as [number, number, number],
+}));
+
+const _careerBollardPostInstances: BoxInstanceSpec[] = [-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10].map((bz) => ({
+  position: [-11.5, 0.66, bz] as [number, number, number],
+  scale: [0.08, 0.84, 0.08] as [number, number, number],
+}));
+
+const _careerBollardCapInstances: BoxInstanceSpec[] = [-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10].map((bz) => ({
+  position: [-11.5, 1.06, bz] as [number, number, number],
+  scale: [0.085, 0.05, 0.085] as [number, number, number],
+}));
 
 interface CareerCenterBuildingProps {
   position?: [number, number, number];
@@ -76,6 +102,15 @@ export const CareerCenterBuilding: React.FC<CareerCenterBuildingProps> = ({
       { num: 7, y: 29.6 },
     ],
     []
+  );
+
+  const spandrelInstances = useMemo<BoxInstanceSpec[]>(
+    () =>
+      wingFloors.map((fl) => ({
+        position: [0, fl.y, 0] as [number, number, number],
+        scale: [13.4, 0.32, 6.9] as [number, number, number],
+      })),
+    [wingFloors]
   );
 
   return (
@@ -150,13 +185,8 @@ export const CareerCenterBuilding: React.FC<CareerCenterBuildingProps> = ({
           <boxGeometry args={[0.08, 8.2, 9.0]} />
           <primitive object={materials.atriumClearGlass} attach="material" />
         </mesh>
-        {/* Atrium Vertical Structural Mullions */}
-        {[-3.0, -1.0, 1.0, 3.0].map((mz) => (
-          <mesh key={`atrium-mullion-${mz}`} position={[0.05, 0, mz]}>
-            <boxGeometry args={[0.12, 8.2, 0.12]} />
-            <primitive object={materials.darkBronzeFrame} attach="material" />
-          </mesh>
-        ))}
+        {/* Atrium Vertical Structural Mullions (Instanced) */}
+        <InstancedBoxBatch items={_careerAtriumMullionInstances} material={materials.darkBronzeFrame} />
       </group>
 
       {/* ======================================================== */}
@@ -263,21 +293,13 @@ export const CareerCenterBuilding: React.FC<CareerCenterBuildingProps> = ({
           <primitive object={materials.darkBronzeFrame} attach="material" />
         </mesh>
 
-        {/* Horizontal Floor Spandrel Bands */}
-        {wingFloors.map((fl) => (
-          <mesh key={`north-spandrel-${fl.num}`} position={[0, fl.y, 0]}>
-            <boxGeometry args={[13.4, 0.32, 6.9]} />
-            <primitive object={materials.darkBronzeFrame} attach="material" />
-          </mesh>
-        ))}
+        {/* Horizontal Floor Spandrel Bands (Instanced) */}
+        <InstancedBoxBatch items={spandrelInstances} material={materials.darkBronzeFrame} />
 
-        {/* Vertical Architectural Bronze Mullions (LOD) */}
-        {!isFarView && [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map((mx) => (
-          <mesh key={`north-mullion-${mx}`} position={[mx, 12.6, 3.4]}>
-            <boxGeometry args={[0.14, 25.2, 0.12]} />
-            <primitive object={materials.warmMullions} attach="material" />
-          </mesh>
-        ))}
+        {/* Vertical Architectural Bronze Mullions (Instanced, LOD) */}
+        {!isFarView && (
+          <InstancedBoxBatch items={_careerWingMullionNorthInstances} material={materials.warmMullions} />
+        )}
       </group>
 
       {/* B. SOUTH WING (Z in [4.5, 11.2], X in [-6.5, 6.5]) */}
@@ -311,21 +333,13 @@ export const CareerCenterBuilding: React.FC<CareerCenterBuildingProps> = ({
           <primitive object={materials.darkBronzeFrame} attach="material" />
         </mesh>
 
-        {/* Horizontal Floor Spandrel Bands */}
-        {wingFloors.map((fl) => (
-          <mesh key={`south-spandrel-${fl.num}`} position={[0, fl.y, 0]}>
-            <boxGeometry args={[13.4, 0.32, 6.9]} />
-            <primitive object={materials.darkBronzeFrame} attach="material" />
-          </mesh>
-        ))}
+        {/* Horizontal Floor Spandrel Bands (Instanced) */}
+        <InstancedBoxBatch items={spandrelInstances} material={materials.darkBronzeFrame} />
 
-        {/* Vertical Architectural Bronze Mullions (LOD) */}
-        {!isFarView && [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].map((mx) => (
-          <mesh key={`south-mullion-${mx}`} position={[mx, 12.6, -3.4]}>
-            <boxGeometry args={[0.14, 25.2, 0.12]} />
-            <primitive object={materials.warmMullions} attach="material" />
-          </mesh>
-        ))}
+        {/* Vertical Architectural Bronze Mullions (Instanced, LOD) */}
+        {!isFarView && (
+          <InstancedBoxBatch items={_careerWingMullionSouthInstances} material={materials.warmMullions} />
+        )}
       </group>
 
       {/* ======================================================== */}
@@ -359,19 +373,13 @@ export const CareerCenterBuilding: React.FC<CareerCenterBuildingProps> = ({
         subtitleFontSize={0.08}
       />
 
-      {/* Stainless Steel / Bronze Entrance Bollards along West Sidewalk Edge (LOD) */}
-      {!isFarView && [-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10].map((bz) => (
-        <group key={`career-bollard-${bz}`} position={[-11.5, 0.24, bz]}>
-          <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.08, 0.08, 0.84, 16]} />
-            <primitive object={materials.darkBronzeFrame} attach="material" />
-          </mesh>
-          <mesh position={[0, 0.82, 0]}>
-            <cylinderGeometry args={[0.085, 0.085, 0.05, 16]} />
-            <primitive object={materials.timelineGlow} attach="material" />
-          </mesh>
-        </group>
-      ))}
+      {/* Stainless Steel / Bronze Entrance Bollards along West Sidewalk Edge (Instanced, LOD) */}
+      {!isFarView && (
+        <>
+          <InstancedCylinderBatch items={_careerBollardPostInstances} material={materials.darkBronzeFrame} />
+          <InstancedCylinderBatch items={_careerBollardCapInstances} material={materials.timelineGlow} />
+        </>
+      )}
     </group>
   );
 };

@@ -133,7 +133,26 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const characterTelemetry = useWorldStore((s) => s.characterTelemetry);
   const assetTelemetry = useWorldStore((s) => s.assetTelemetry);
   const terrainTelemetry = useWorldStore((s) => s.terrainTelemetry);
-  const [isMinimized, setIsMinimized] = useState<boolean>(false);
+  const vfxTelemetry = useWorldStore((s) => s.vfxTelemetry);
+  const vfxEnabled = useWorldStore((s) => s.vfxEnabled);
+  const toggleVfxEnabled = useWorldStore((s) => s.toggleVfxEnabled);
+  const streamingTelemetry = useWorldStore((s) => s.streamingTelemetry);
+  const [isMinimized, setIsMinimized] = useState<boolean>(
+    () => process.env.NODE_ENV === 'production'
+  );
+
+  // Auto-hide telemetry on narrow/mobile viewports by default and on resize so 3D viewport stays unobstructed
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        worldStore.getState().setShowPerfMonitor(false);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
   useEffect(() => {
@@ -156,9 +175,9 @@ export const PerformanceMonitorHUD: React.FC = () => {
   return (
     <aside
       aria-label="3D Engine Performance Diagnostics"
-      className="fixed bottom-4 right-4 z-30 font-mono text-xs select-none max-w-[calc(100vw-32px)]"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 font-mono text-xs select-none max-w-[calc(100vw-32px)]"
     >
-      <div className="bg-zinc-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/60 text-zinc-300 w-60 sm:w-64 transition-all">
+      <div className="bg-zinc-950/90 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/60 text-zinc-300 w-60 sm:w-64 max-h-[calc(100vh-320px)] overflow-y-auto transition-all">
         {/* Header */}
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
           <div className="flex items-center gap-2">
@@ -302,6 +321,30 @@ export const PerformanceMonitorHUD: React.FC = () => {
                     {terrainTelemetry.chunkCount} chunks ({terrainTelemetry.triangleCount.toLocaleString()} tris, {terrainTelemetry.vegetationInstances} veg)
                   </span>
                 </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>VFX:</span>
+                  <span className="font-bold text-cyan-300">
+                    {vfxTelemetry.backend.toUpperCase()} ({vfxTelemetry.activeParticles}/{vfxTelemetry.maxParticles}, {vfxTelemetry.activeEmitters} em)
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Chunks:</span>
+                  <span className="font-bold text-indigo-300">
+                    {streamingTelemetry.loadedChunks}/{streamingTelemetry.totalChunks} ({streamingTelemetry.currentChunkId})
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Region:</span>
+                  <span className="font-bold text-zinc-200">
+                    {streamingTelemetry.currentRegion} (Playable: {streamingTelemetry.activePlayableBlocks} blocks)
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Streamed Bodies:</span>
+                  <span className="font-bold text-emerald-300">
+                    {streamingTelemetry.streamedPhysicsBodies} ({streamingTelemetry.streamingUpdateMs} ms)
+                  </span>
+                </div>
               </>
             )}
             {process.env.NODE_ENV !== 'production' && (
@@ -324,20 +367,32 @@ export const PerformanceMonitorHUD: React.FC = () => {
                     {physicsTelemetry.backend === 'jolt' ? 'Legacy Phys' : 'Jolt Phys'}
                   </button>
                 </div>
-                <button
-                  onClick={toggleNavDebug}
-                  className={`w-full px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
-                    showNavDebug
-                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
-                  }`}
-                >
-                  {showNavDebug ? 'Hide NavMesh' : 'Show NavMesh'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={toggleNavDebug}
+                    className={`flex-1 px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                      showNavDebug
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                        : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {showNavDebug ? 'Hide NavMesh' : 'Show NavMesh'}
+                  </button>
+                  <button
+                    onClick={toggleVfxEnabled}
+                    className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                      vfxEnabled
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                        : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {vfxEnabled ? 'VFX: ON' : 'VFX: OFF'}
+                  </button>
+                </div>
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.6 Engine Telemetry
+              Phase 4.0.12 Engine Telemetry
             </div>
           </div>
         )}

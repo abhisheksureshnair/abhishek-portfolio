@@ -538,8 +538,8 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
               />
               <span className="font-bold tracking-wider">
                 {downtownMode === 'full'
-                  ? 'PHASE 2.10 // 3D METROPOLIS'
-                  : 'PHASE 2.10 // REF BLOCK'}
+                  ? 'PHASE 4.0 // 3D METROPOLIS'
+                  : 'PHASE 4.0 // REF BLOCK'}
               </span>
             </div>
 

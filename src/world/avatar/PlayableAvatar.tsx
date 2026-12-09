@@ -10,12 +10,14 @@ import { BUILDING_ENTRANCE_MAP } from '../buildings/entranceRegistry';
 import { worldStore } from '../stores/worldStore';
 import { usePhysicsWorld } from '../engine/physics/PhysicsWorldProvider';
 import { JoltCharacterController } from '../engine/physics/CharacterController';
+import { sprintFreezeDiagnostics } from '../engine/physics/SprintFreezeDiagnostics';
 import { useNavigationWorld } from '../engine/navigation/NavigationWorldProvider';
 import { PlayerAutoNavigator } from '../engine/navigation/NavigationAgent';
 import { useSharedCharacterRig } from '../engine/character/CharacterModel';
 import { AnimationStateMachine } from '../engine/character/AnimationStateMachine';
 import { AnimationBlendController } from '../engine/character/AnimationBlendController';
 import { getClipDisplayName } from '../engine/character/CharacterAnimationRegistry';
+import { vfxEventBus } from '../engine/vfx/VFXEventBus';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
 import { avatarGameplayState } from './avatarGameplayState';
@@ -126,6 +128,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   });
   const hqExitCooldownUntilRef = useRef<number>(0);
   const stuckTimerRef = useRef<number>(0);
+  const stallDiagnosticTimerRef = useRef<number>(0);
   const hasLoggedStuckRef = useRef<boolean>(false);
   const lastSafePosRef = useRef<{ x: number; y: number; z: number }>({
     x: spawnPoint.x,
@@ -313,6 +316,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             y: posRef.current.y,
             z: posRef.current.z,
             heading: 0,
+          });
+          vfxEventBus.emit({
+            type: 'BuildingInteraction',
+            position: [posRef.current.x, posRef.current.y + 1.0, posRef.current.z],
+            category: 'building',
           });
           onInteractLandmark(prompt.id);
         }
@@ -648,6 +656,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (stepVel.arrived) {
         if (worldStore.getState().isAutoWalking) {
           worldStore.getState().setIsAutoWalking(false);
+          vfxEventBus.emit({
+            type: 'DestinationReached',
+            position: [posRef.current.x, posRef.current.y + 0.3, posRef.current.z],
+            category: 'character',
+          });
         }
       } else {
         autoVx = stepVel.vx;
@@ -700,6 +713,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       const subPreSpeed = Math.hypot(subDesiredVx, subDesiredVz);
 
       let constraintResult;
+      let groundedForDiagnostic = true;
       const activeJoltCtrl =
         worldStore.getState().physicsBackend === 'jolt' ? joltControllerRef.current : null;
 
@@ -720,6 +734,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
         posRef.current.y = joltRes.y;
         posRef.current.z = joltRes.z;
         groundY = joltRes.y;
+        groundedForDiagnostic = joltRes.grounded;
         constraintResult = {
           x: joltRes.x,
           z: joltRes.z,
@@ -729,9 +744,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           contactCount: joltRes.contactCount,
           colliderId: joltRes.colliderId,
           contactX: joltRes.contactX,
+          contactY: joltRes.contactY,
           contactZ: joltRes.contactZ,
           normalX: joltRes.normalX,
           normalZ: joltRes.normalZ,
+          colliderLayer: joltRes.colliderLayer,
         };
 
         if (hqInteriorPhase === 'inside') {
@@ -846,12 +863,58 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
 
       if (hasInput && subPreSpeed > 0.4 && subDisp < 0.06 * FIXED_PHYSICS_DT && !isIntentionalFlatWallPush) {
         stuckTimerRef.current += FIXED_PHYSICS_DT;
+        stallDiagnosticTimerRef.current += FIXED_PHYSICS_DT;
+        if (
+          isRunning && subPreSpeed > 4.0 &&
+          stallDiagnosticTimerRef.current >= 0.12 &&
+          process.env.NODE_ENV !== 'production'
+        ) {
+          stallDiagnosticTimerRef.current = 0;
+          const streaming = worldStore.getState().streamingTelemetry;
+          sprintFreezeDiagnostics.record({
+            timestampMs: performance.now(),
+            frameDeltaMs,
+            requestedSpeed: subPreSpeed,
+            actualSpeed: subSpeed,
+            inputDirection: [_moveVec.x, _moveVec.z],
+            requestedVelocity: [subDesiredVx, subDesiredVz],
+            actualVelocity: [constraintResult.vx, constraintResult.vz],
+            pos: [posRef.current.x, posRef.current.y, posRef.current.z],
+            grounded: groundedForDiagnostic,
+            isBlocked: constraintResult.isBlocked,
+            contactCount: constraintResult.contactCount,
+            colliderId: constraintResult.colliderId,
+            collisionLayer: !('colliderLayer' in constraintResult) || constraintResult.colliderLayer === null
+              ? 'unknown'
+              : String(constraintResult.colliderLayer),
+            npcCollisionContact: Boolean(constraintResult.colliderId?.startsWith('npc-civ-')),
+            contact: constraintResult.isBlocked
+              ? [
+                  constraintResult.contactX,
+                  'contactY' in constraintResult ? constraintResult.contactY : posRef.current.y,
+                  constraintResult.contactZ,
+                ]
+              : null,
+            normal: [constraintResult.normalX, constraintResult.normalZ],
+            chunkId: streaming.currentChunkId,
+            stallDurationMs: Math.round(stuckTimerRef.current * 1000),
+            fixedStepAccumulatorMs: accumulatorRef.current * 1000,
+            physicsSubsteps: substeps,
+            animationState: animFsmRef.current.getState(),
+            pendingChunkLoads: streaming.pendingLoads,
+            pendingChunkUnloads: streaming.pendingUnloads,
+            cameraObstructed: avatarGameplayState.cameraObstructed,
+          });
+        }
         if (stuckTimerRef.current >= 0.45 && hqInteriorPhase === 'outside') {
           const depen = navigator.depenetratePosition(posRef.current.x, posRef.current.z);
           if (depen.moved) {
             posRef.current.x = depen.x;
             posRef.current.z = depen.z;
             posRef.current.y = navigator.getGroundElevation(depen.x, depen.z);
+            if (activeJoltCtrl) {
+              activeJoltCtrl.teleport(posRef.current.x, posRef.current.y, posRef.current.z);
+            }
           }
         }
         if (stuckTimerRef.current >= 1.25) {
@@ -869,6 +932,7 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           }
         }
       } else {
+        stallDiagnosticTimerRef.current = 0;
         stuckTimerRef.current = 0;
         hasLoggedStuckRef.current = false;
         if (subDisp > 0.25 * FIXED_PHYSICS_DT && worldStore.getState().stuckRecoveryAvailable) {
@@ -985,6 +1049,14 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (stepTimerRef.current >= 1.0) {
         stepTimerRef.current -= 1.0;
         urbanAudio.playFootstep(isSprinting);
+        if (isSprinting && hqInteriorPhase === 'outside') {
+          vfxEventBus.emit({
+            type: 'PlayerFootstep',
+            position: [posRef.current.x, posRef.current.y + 0.05, posRef.current.z],
+            category: 'character',
+            surface: 'exterior',
+          });
+        }
       }
     } else {
       stepTimerRef.current = 0;

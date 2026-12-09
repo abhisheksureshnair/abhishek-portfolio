@@ -8,6 +8,10 @@ import type { AssetTelemetry } from '../engine/assets/AssetTypes';
 import { createDefaultAssetTelemetry } from '../engine/assets/AssetTelemetry';
 import type { TerrainTelemetry } from '../engine/terrain/TerrainTypes';
 import { createDefaultTerrainTelemetry } from '../engine/terrain/TerrainTelemetry';
+import type { VFXTelemetry } from '../engine/vfx/VFXTypes';
+import { createDefaultVFXTelemetry } from '../engine/vfx/VFXTelemetry';
+import type { StreamingTelemetry } from '../engine/core/EngineTypes';
+import { createDefaultStreamingTelemetry } from '../engine/core/EngineConfig';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -176,6 +180,9 @@ export interface WorldState {
   characterTelemetry: CharacterTelemetry;
   assetTelemetry: AssetTelemetry;
   terrainTelemetry: TerrainTelemetry;
+  vfxEnabled: boolean;
+  vfxTelemetry: VFXTelemetry;
+  streamingTelemetry: StreamingTelemetry;
   setPhysicsBackend: (backend: PhysicsBackend) => void;
   togglePhysicsBackend: () => void;
   togglePhysicsDebug: () => void;
@@ -186,6 +193,9 @@ export interface WorldState {
   setCharacterTelemetry: (telemetry: Partial<CharacterTelemetry>) => void;
   setAssetTelemetry: (telemetry: Partial<AssetTelemetry>) => void;
   setTerrainTelemetry: (telemetry: Partial<TerrainTelemetry>) => void;
+  toggleVfxEnabled: () => void;
+  setVfxTelemetry: (telemetry: Partial<VFXTelemetry>) => void;
+  setStreamingTelemetry: (telemetry: Partial<StreamingTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -244,7 +254,7 @@ let state: WorldState = {
   selectedPlotId: null,
   selectedLandmark: null,
   hoveredLandmark: null,
-  showPerfMonitor: true,
+  showPerfMonitor: process.env.NODE_ENV !== 'production',
   showNavDebug: false,
   showCollisionDebug: false,
   stuckRecoveryAvailable: false,
@@ -285,6 +295,9 @@ let state: WorldState = {
   characterTelemetry: createDefaultCharacterTelemetry(),
   assetTelemetry: createDefaultAssetTelemetry(),
   terrainTelemetry: createDefaultTerrainTelemetry(),
+  vfxEnabled: true,
+  vfxTelemetry: createDefaultVFXTelemetry(),
+  streamingTelemetry: createDefaultStreamingTelemetry(),
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -379,6 +392,11 @@ let state: WorldState = {
     update({ assetTelemetry: { ...state.assetTelemetry, ...partial } }),
   setTerrainTelemetry: (partial) =>
     update({ terrainTelemetry: { ...state.terrainTelemetry, ...partial } }),
+  toggleVfxEnabled: () => update({ vfxEnabled: !state.vfxEnabled }),
+  setVfxTelemetry: (partial) =>
+    update({ vfxTelemetry: { ...state.vfxTelemetry, ...partial } }),
+  setStreamingTelemetry: (partial) =>
+    update({ streamingTelemetry: { ...state.streamingTelemetry, ...partial } }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,

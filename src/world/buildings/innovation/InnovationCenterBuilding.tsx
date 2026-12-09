@@ -7,6 +7,7 @@ import { BuildingSignage } from '../signage/BuildingSignage';
 import { StreetDirectoryBoard } from '../signage/StreetDirectoryBoard';
 import { useWorldStore, worldStore } from '../../stores/worldStore';
 import { useLandmarkInteriorLOD } from '../landmarkLod';
+import { InstancedBoxBatch, InstancedCylinderBatch, BoxInstanceSpec } from '../../engine/assets/InstancedBatch';
 
 interface InnovationCenterBuildingProps {
   position?: [number, number, number];
@@ -20,6 +21,42 @@ interface InnovationCenterBuildingProps {
 // Pre-allocated static geometries for zero-allocation hover / selection highlights
 const _innoHighlightPlaneGeo = new THREE.PlaneGeometry(24.2, 24.2);
 const _innoHighlightEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(24.0, 0.12, 24.0));
+
+const _innoStructuralFramingInstances: BoxInstanceSpec[] = [
+  ...[-8, -5, -2, 1, 4, 7].map((fz) => ({
+    position: [10.65, 0, fz] as [number, number, number],
+    scale: [0.22, 8.4, 0.08] as [number, number, number],
+  })),
+  ...[-8, -5, -2, 1, 4, 7].map((fz) => ({
+    position: [-10.65, 0, fz] as [number, number, number],
+    scale: [0.22, 8.4, 0.08] as [number, number, number],
+  })),
+  { position: [0, 0, -9.62], scale: [21.2, 0.3, 0.1] },
+  ...[-6, 0, 6].map((nx) => ({
+    position: [nx, 0, -9.64] as [number, number, number],
+    scale: [3.8, 4.2, 0.08] as [number, number, number],
+  })),
+];
+
+const _innoAtriumGlassInstances: BoxInstanceSpec[] = [-6, 0, 6].map((wz) => ({
+  position: [-10.45, 0, wz] as [number, number, number],
+  scale: [0.15, 6.4, 3.2] as [number, number, number],
+}));
+
+const _innoPilotisInstances: BoxInstanceSpec[] = [-8.5, -4.5, 4.5, 8.5].map((cx) => ({
+  position: [cx, 0, 8.7] as [number, number, number],
+  scale: [0.24, 8.4, 0.24] as [number, number, number],
+}));
+
+const _innoDiagridInstances: BoxInstanceSpec[] = [-8, -4, 0, 4, 8].flatMap((dx) => [
+  { position: [dx, 0, 8.58] as [number, number, number], scale: [0.14, 11.8, 0.1] as [number, number, number], rotation: [0, 0, Math.PI / 4] as [number, number, number] },
+  { position: [dx, 0, 8.58] as [number, number, number], scale: [0.14, 11.8, 0.1] as [number, number, number], rotation: [0, 0, -Math.PI / 4] as [number, number, number] },
+]);
+
+const _innoCanopyTroughInstances: BoxInstanceSpec[] = [-2.5, 0, 2.5].map((lx) => ({
+  position: [lx, 4.03, 1.15] as [number, number, number],
+  scale: [1.6, 0.02, 1.6] as [number, number, number],
+}));
 
 export const InnovationCenterBuilding: React.FC<InnovationCenterBuildingProps> = ({
   position = [40.0, 0, -40.0],
@@ -156,74 +193,30 @@ export const InnovationCenterBuilding: React.FC<InnovationCenterBuildingProps> =
           <boxGeometry args={[0.08, 8.4, 18.0]} />
           <primitive object={materials.atriumGlass} attach="material" />
         </mesh>
-        {/* East Vertical Architectural Fins */}
-        {[-8, -5, -2, 1, 4, 7].map((fz) => (
-          <mesh key={`east-fin-${fz}`} position={[10.65, 0, fz]}>
-            <boxGeometry args={[0.22, 8.4, 0.08]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
+        {/* East/West Vertical Fins, North Reveal & Technical Louvers (Instanced) */}
+        <InstancedBoxBatch items={_innoStructuralFramingInstances} material={materials.structuralFraming} />
 
         {/* West Articulated Facade (X = -10.5) with Glass View Strips & Fins */}
         <mesh position={[-10.5, 0, -0.5]} receiveShadow>
           <boxGeometry args={[0.25, 8.4, 18.0]} />
           <primitive object={materials.darkZinc} attach="material" />
         </mesh>
-        {/* West Recessed Glazing Ribbon Slots */}
-        {[-6, 0, 6].map((wz) => (
-          <mesh key={`west-window-${wz}`} position={[-10.45, 0, wz]} receiveShadow>
-            <boxGeometry args={[0.15, 6.4, 3.2]} />
-            <primitive object={materials.atriumGlass} attach="material" />
-          </mesh>
-        ))}
-        {/* West Vertical Architectural Fins */}
-        {[-8, -5, -2, 1, 4, 7].map((fz) => (
-          <mesh key={`west-fin-${fz}`} position={[-10.65, 0, fz]}>
-            <boxGeometry args={[0.22, 8.4, 0.08]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
+        {/* West Recessed Glazing Ribbon Slots (Instanced) */}
+        <InstancedBoxBatch items={_innoAtriumGlassInstances} material={materials.atriumGlass} receiveShadow />
 
         {/* North Articulated Service Facade (Z = -9.5) */}
         <mesh position={[0, 0, -9.5]} receiveShadow>
           <boxGeometry args={[21.0, 8.4, 0.25]} />
           <primitive object={materials.darkZinc} attach="material" />
         </mesh>
-        {/* North Horizontal Floor Reveal & Recessed Technical Louvers */}
-        <mesh position={[0, 0, -9.62]}>
-          <boxGeometry args={[21.2, 0.30, 0.10]} />
-          <primitive object={materials.structuralFraming} attach="material" />
-        </mesh>
-        {[-6, 0, 6].map((nx) => (
-          <mesh key={`north-louver-${nx}`} position={[nx, 0, -9.64]}>
-            <boxGeometry args={[3.8, 4.2, 0.08]} />
-            <primitive object={materials.structuralFraming} attach="material" />
-          </mesh>
-        ))}
 
-        {/* Monumental Colonnade Pilotis Columns (Reference Image 2) */}
-        {[-8.5, -4.5, 4.5, 8.5].map((cx) => (
-          <mesh key={`pilotis-${cx}`} position={[cx, 0, 8.7]} receiveShadow>
-            <cylinderGeometry args={[0.24, 0.24, 8.4, 20]} />
-            <primitive object={materials.stainlessSteel} attach="material" />
-          </mesh>
-        ))}
+        {/* Monumental Colonnade Pilotis Columns (Instanced) */}
+        <InstancedCylinderBatch items={_innoPilotisInstances} material={materials.stainlessSteel} receiveShadow />
 
-        {/* South Facade Diagonal Diagrid Exoskeleton Members (LOD) */}
-        {!isFarView && [-8, -4, 0, 4, 8].map((dx) => (
-          <React.Fragment key={`diagrid-south-${dx}`}>
-            {/* Left Diagonal */}
-            <mesh position={[dx, 0, 8.58]} rotation={[0, 0, Math.PI / 4]}>
-              <boxGeometry args={[0.14, 11.8, 0.10]} />
-              <primitive object={materials.stainlessSteel} attach="material" />
-            </mesh>
-            {/* Right Diagonal */}
-            <mesh position={[dx, 0, 8.58]} rotation={[0, 0, -Math.PI / 4]}>
-              <boxGeometry args={[0.14, 11.8, 0.10]} />
-              <primitive object={materials.stainlessSteel} attach="material" />
-            </mesh>
-          </React.Fragment>
-        ))}
+        {/* South Facade Diagonal Diagrid Exoskeleton Members (Instanced, LOD) */}
+        {!isFarView && (
+          <InstancedBoxBatch items={_innoDiagridInstances} material={materials.stainlessSteel} />
+        )}
       </group>
 
       {/* ======================================================== */}
@@ -260,13 +253,10 @@ export const InnovationCenterBuilding: React.FC<InnovationCenterBuildingProps> =
           <primitive object={materials.warmWoodSoffit} attach="material" />
         </mesh>
 
-        {/* Canopy Underside Warm Recessed LED Light Troughs (LOD) */}
-        {!isFarView && [-2.5, 0, 2.5].map((lx) => (
-          <mesh key={`canopy-trough-${lx}`} position={[lx, 4.03, 1.15]}>
-            <boxGeometry args={[1.6, 0.02, 1.6]} />
-            <primitive object={materials.canopyLettering} attach="material" />
-          </mesh>
-        ))}
+        {/* Canopy Underside Warm Recessed LED Light Troughs (Instanced, LOD) */}
+        {!isFarView && (
+          <InstancedBoxBatch items={_innoCanopyTroughInstances} material={materials.canopyLettering} />
+        )}
 
         {/* Architectural Entrance Portal Identification Board (Phase 2.3) */}
         <BuildingSignage

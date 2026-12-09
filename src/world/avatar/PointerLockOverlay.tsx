@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useWorldStore } from '../stores/worldStore';
-import { MousePointer, Eye, Move, Zap } from 'lucide-react';
+import { Eye } from 'lucide-react';
 
 export const PointerLockOverlay: React.FC = () => {
   const cameraMode = useWorldStore((s) => s.cameraMode);
@@ -11,11 +11,29 @@ export const PointerLockOverlay: React.FC = () => {
   const selectedLandmark = useWorldStore((s) => s.selectedLandmark);
   const isAvatarControlsEnabled = useWorldStore((s) => s.isAvatarControlsEnabled);
   const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
+  const [isTouchViewport, setIsTouchViewport] = useState(false);
+  const [touchDismissed, setTouchDismissed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => {
+      const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      setIsTouchViewport(coarse || window.innerWidth < 768);
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   // Only active in avatar third-person mode after intro settles and when modal overlays are closed
   if (cameraMode !== 'avatar' || isInteracting || !isAvatarControlsEnabled) return null;
+  if (isTouchViewport && touchDismissed) return null;
 
   const handleRequestLock = () => {
+    if (isTouchViewport) {
+      setTouchDismissed(true);
+      return;
+    }
     const canvas = document.querySelector('canvas');
     if (canvas) {
       canvas.requestPointerLock?.();
@@ -41,9 +59,11 @@ export const PointerLockOverlay: React.FC = () => {
 
             <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono tracking-wide">
               <span className="font-bold text-cyan-300 uppercase">
-                {hqInteriorPhase === 'inside'
-                  ? 'Click to Look • Click Panel to Select'
-                  : 'Click to Look & Control'}
+                {isTouchViewport
+                  ? 'Drag to Look • Joystick to Move'
+                  : hqInteriorPhase === 'inside'
+                    ? 'Click to Look • Click Panel to Select'
+                    : 'Click to Look & Control'}
               </span>
               <span className="hidden md:inline text-zinc-500">|</span>
               <span className="hidden md:flex items-center gap-1.5 text-zinc-400">
