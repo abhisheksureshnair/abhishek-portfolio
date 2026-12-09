@@ -12,6 +12,9 @@ import { PedestrianCrowd } from './engine/character/PedestrianCrowd';
 import { preloadCorePBRMaterials } from './engine/assets/MaterialRegistry';
 import { sharedAssetCache } from './engine/assets/AssetCache';
 import { ensureMeshoptDecoder } from './engine/assets/MeshoptConfig';
+import { loadJoltWasm } from './engine/physics/JoltPhysicsEngine';
+import { loadRecastWasm } from './engine/navigation/RecastNavigationEngine';
+import { VFXWorldProvider } from './engine/vfx/VFXWorldProvider';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -82,7 +85,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   const glCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    ensureMeshoptDecoder();
+    // Pre-warm all WASM modules in parallel with R3F scene & GLTF setup
+    void loadJoltWasm();
+    void loadRecastWasm();
+    void ensureMeshoptDecoder();
     preloadCorePBRMaterials();
     return () => {
       if (glCleanupRef.current) {
@@ -250,6 +256,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             )}
           </WorldPhysics>
           <PedestrianCrowd />
+          <VFXWorldProvider />
           <NavigationDebugRenderer />
         </NavigationWorldProvider>
 

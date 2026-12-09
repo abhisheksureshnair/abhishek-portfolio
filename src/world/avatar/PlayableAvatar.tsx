@@ -16,6 +16,7 @@ import { useSharedCharacterRig } from '../engine/character/CharacterModel';
 import { AnimationStateMachine } from '../engine/character/AnimationStateMachine';
 import { AnimationBlendController } from '../engine/character/AnimationBlendController';
 import { getClipDisplayName } from '../engine/character/CharacterAnimationRegistry';
+import { vfxEventBus } from '../engine/vfx/VFXEventBus';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
 import { avatarGameplayState } from './avatarGameplayState';
@@ -313,6 +314,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             y: posRef.current.y,
             z: posRef.current.z,
             heading: 0,
+          });
+          vfxEventBus.emit({
+            type: 'BuildingInteraction',
+            position: [posRef.current.x, posRef.current.y + 1.0, posRef.current.z],
+            category: 'building',
           });
           onInteractLandmark(prompt.id);
         }
@@ -648,6 +654,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (stepVel.arrived) {
         if (worldStore.getState().isAutoWalking) {
           worldStore.getState().setIsAutoWalking(false);
+          vfxEventBus.emit({
+            type: 'DestinationReached',
+            position: [posRef.current.x, posRef.current.y + 0.3, posRef.current.z],
+            category: 'character',
+          });
         }
       } else {
         autoVx = stepVel.vx;
@@ -985,6 +996,14 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (stepTimerRef.current >= 1.0) {
         stepTimerRef.current -= 1.0;
         urbanAudio.playFootstep(isSprinting);
+        if (isSprinting && hqInteriorPhase === 'outside') {
+          vfxEventBus.emit({
+            type: 'PlayerFootstep',
+            position: [posRef.current.x, posRef.current.y + 0.05, posRef.current.z],
+            category: 'character',
+            surface: 'exterior',
+          });
+        }
       }
     } else {
       stepTimerRef.current = 0;
