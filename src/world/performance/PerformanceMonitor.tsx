@@ -109,6 +109,10 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const qualityProfile = useWorldStore((s) => s.qualityProfile);
   const effectiveQuality = useWorldStore((s) => s.effectiveQuality);
   const hqInteriorPhase = useWorldStore((s) => s.hqInteriorPhase);
+  const physicsTelemetry = useWorldStore((s) => s.physicsTelemetry);
+  const showPhysicsDebug = useWorldStore((s) => s.showPhysicsDebug);
+  const togglePhysicsDebug = useWorldStore((s) => s.togglePhysicsDebug);
+  const togglePhysicsBackend = useWorldStore((s) => s.togglePhysicsBackend);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -226,8 +230,40 @@ export const PerformanceMonitorHUD: React.FC = () => {
                 </span>
               </div>
             )}
+            <div className="flex justify-between items-center text-zinc-400 pt-1 border-t border-white/10">
+              <span>Physics:</span>
+              <span className="font-bold text-cyan-300">
+                {physicsTelemetry.backend.toUpperCase()} ({physicsTelemetry.bodyCount} bodies)
+              </span>
+            </div>
+            {physicsTelemetry.wasmInitMs > 0 && (
+              <div className="flex justify-between items-center text-zinc-400">
+                <span>WASM Init:</span>
+                <span className="font-bold text-zinc-200">{physicsTelemetry.wasmInitMs} ms</span>
+              </div>
+            )}
+            {process.env.NODE_ENV !== 'production' && (
+              <div className="flex items-center gap-1.5 pt-1.5">
+                <button
+                  onClick={togglePhysicsDebug}
+                  className={`flex-1 px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                    showPhysicsDebug
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  {showPhysicsDebug ? 'Hide Colliders' : 'Show Colliders'}
+                </button>
+                <button
+                  onClick={togglePhysicsBackend}
+                  className="px-2 py-1 rounded text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300 hover:bg-white/10"
+                >
+                  {physicsTelemetry.backend === 'jolt' ? 'Use Legacy' : 'Use Jolt'}
+                </button>
+              </div>
+            )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 2.10 Engine Telemetry
+              Phase 4.0.2 Engine Telemetry
             </div>
           </div>
         )}

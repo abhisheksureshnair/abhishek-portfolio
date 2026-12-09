@@ -1,4 +1,8 @@
+'use client';
+
 import React from 'react';
+import { PhysicsWorldProvider } from '../engine/physics/PhysicsWorldProvider';
+import { PhysicsDebugRenderer } from '../engine/physics/PhysicsDebugRenderer';
 
 interface WorldPhysicsProps {
   children?: React.ReactNode;
@@ -6,9 +10,14 @@ interface WorldPhysicsProps {
 
 /**
  * WorldPhysics Container
- * Avatar collision & ground contact are handled by the deterministic spatial-grid
- * swept capsule solver in DistrictFreeRoamNavigator (zero WASM step overhead).
+ * Hosts the single JoltPhysics.js WASM world per active 3D World instance,
+ * with automatic fallback to the deterministic spatial-grid solver if needed.
  */
 export const WorldPhysics: React.FC<WorldPhysicsProps> = ({ children }) => {
-  return <>{children}</>;
+  return (
+    <PhysicsWorldProvider>
+      {children}
+      <PhysicsDebugRenderer />
+    </PhysicsWorldProvider>
+  );
 };

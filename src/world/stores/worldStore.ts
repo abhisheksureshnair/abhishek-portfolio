@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { PhysicsBackend, PhysicsTelemetry } from '../engine/physics/PhysicsTypes';
 
 export type CameraMode = 'orbit' | 'story' | 'avatar';
 export type HQInteriorPhase = 'outside' | 'entering' | 'inside' | 'exiting';
@@ -158,6 +159,13 @@ export interface WorldState {
   hqNearExit: boolean;
   hqHighlightedPanel: string | null;
   hqExpandedPanel: string | null;
+  physicsBackend: PhysicsBackend;
+  showPhysicsDebug: boolean;
+  physicsTelemetry: PhysicsTelemetry;
+  setPhysicsBackend: (backend: PhysicsBackend) => void;
+  togglePhysicsBackend: () => void;
+  togglePhysicsDebug: () => void;
+  setPhysicsTelemetry: (telemetry: Partial<PhysicsTelemetry>) => void;
   setCameraMode: (mode: CameraMode) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setCameraView: (mode: CameraMode, preset: CameraPreset) => void;
@@ -239,6 +247,18 @@ let state: WorldState = {
   hqNearExit: false,
   hqHighlightedPanel: null,
   hqExpandedPanel: null,
+  physicsBackend: 'jolt',
+  showPhysicsDebug: false,
+  physicsTelemetry: {
+    backend: 'jolt',
+    status: 'idle',
+    wasmInitMs: 0,
+    stepMs: 0,
+    bodyCount: 0,
+    activeContacts: 0,
+    grounded: true,
+    errorMessage: null,
+  },
   performanceStats: {
     fps: 60,
     drawCalls: 0,
@@ -317,6 +337,12 @@ let state: WorldState = {
   setHqNearExit: (hqNearExit) => update({ hqNearExit }),
   setHqHighlightedPanel: (hqHighlightedPanel) => update({ hqHighlightedPanel }),
   setHqExpandedPanel: (hqExpandedPanel) => update({ hqExpandedPanel }),
+  setPhysicsBackend: (physicsBackend) => update({ physicsBackend }),
+  togglePhysicsBackend: () =>
+    update({ physicsBackend: state.physicsBackend === 'jolt' ? 'legacy' : 'jolt' }),
+  togglePhysicsDebug: () => update({ showPhysicsDebug: !state.showPhysicsDebug }),
+  setPhysicsTelemetry: (partial) =>
+    update({ physicsTelemetry: { ...state.physicsTelemetry, ...partial } }),
   resetWorldSession: () =>
     update({
       isSceneReady: false,
@@ -335,6 +361,7 @@ let state: WorldState = {
       hqNearExit: false,
       hqHighlightedPanel: null,
       hqExpandedPanel: null,
+      showPhysicsDebug: false,
     }),
 };
 

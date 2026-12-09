@@ -10,6 +10,8 @@ import { getCityRoadNetwork } from '../WorldConfig';
 import { getDistrictFreeRoamNavigator } from './districtFreeRoamNavigator';
 import { BUILDING_ENTRANCE_MAP } from '../buildings/entranceRegistry';
 import { worldStore } from '../stores/worldStore';
+import { usePhysicsWorld } from '../engine/physics/PhysicsWorldProvider';
+import { JoltCharacterController } from '../engine/physics/CharacterController';
 import { urbanAudio } from '@/components/three-world/CityUrbanAudio';
 import { getTreeContactShadowTexture } from '@/components/three-world/architecturalTextures';
 import { avatarGameplayState } from './avatarGameplayState';
@@ -49,9 +51,11 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const { camera } = useThree();
   const rootGroupRef = useRef<THREE.Group>(null);
 
-  // Central 3x3 District Free-Roaming Navigation System
+  // Central 3x3 District Free-Roaming Navigation System & Jolt Character Controller
   const network = useMemo(() => getCityRoadNetwork(), []);
   const navigator = useMemo(() => getDistrictFreeRoamNavigator(network), [network]);
+  const { engine: joltEngine } = usePhysicsWorld();
+  const joltControllerRef = useRef<JoltCharacterController | null>(null);
   const searchParams = useSearchParams();
   const avatarPosParam = searchParams.get('avatar_pos') || searchParams.get('pos');
 
@@ -129,6 +133,26 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
   const safeCheckTimerRef = useRef<number>(0);
   const accumulatorRef = useRef<number>(0);
   const hqSeqElapsedRef = useRef<number>(0);
+
+  // Initialize / dispose Jolt CharacterVirtual controller synced with current avatar position
+  useEffect(() => {
+    if (!joltEngine) {
+      joltControllerRef.current = null;
+      return;
+    }
+    const ctrl = new JoltCharacterController(joltEngine, [
+      posRef.current.x,
+      posRef.current.y,
+      posRef.current.z,
+    ]);
+    joltControllerRef.current = ctrl;
+    return () => {
+      if (joltControllerRef.current === ctrl) {
+        joltControllerRef.current = null;
+      }
+      ctrl.dispose();
+    };
+  }, [joltEngine]);
 
   // Initialize camera gameplay state behind avatar at spawn
   useEffect(() => {
@@ -368,7 +392,9 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       if (worldStore.getState().hqInteriorPhase !== 'outside') return;
       const safe = lastSafePosRef.current;
       const depen = navigator.depenetratePosition(safe.x, safe.z);
-      posRef.current.set(depen.x, navigator.getGroundElevation(depen.x, depen.z), depen.z);
+      const safeY = navigator.getGroundElevation(depen.x, depen.z);
+      posRef.current.set(depen.x, safeY, depen.z);
+      joltControllerRef.current?.teleport(depen.x, safeY, depen.z, 'exterior');
       velocityRef.current.x = 0;
       velocityRef.current.z = 0;
       speedRef.current = 0;
@@ -567,6 +593,12 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
             worldStore.getState().setHqDoorsOpen(false);
           }
           hqSeqElapsedRef.current = 0;
+          joltControllerRef.current?.teleport(
+            posRef.current.x,
+            posRef.current.y,
+            posRef.current.z,
+            isSkills ? 'skills_interior' : 'hq_interior'
+          );
           worldStore.getState().setHqInteriorPhase('inside');
         } else {
           // Arrived outside doorway: restore normal city exploration with re-entry cooldown
@@ -580,6 +612,12 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
           worldStore.getState().setSkillsDoorsOpen(false);
           worldStore.getState().setActiveInteriorBuilding(null);
           hqSeqElapsedRef.current = 0;
+          joltControllerRef.current?.teleport(
+            posRef.current.x,
+            posRef.current.y,
+            posRef.current.z,
+            'exterior'
+          );
           worldStore.getState().setHqInteriorPhase('outside');
         }
       }
@@ -681,7 +719,56 @@ export const PlayableAvatar: React.FC<PlayableAvatarProps> = ({
       const subPreSpeed = Math.hypot(subDesiredVx, subDesiredVz);
 
       let constraintResult;
-      if (hqInteriorPhase === 'inside') {
+      const activeJoltCtrl =
+        worldStore.getState().physicsBackend === 'jolt' ? joltControllerRef.current : null;
+
+      if (activeJoltCtrl) {
+        const zone =
+          hqInteriorPhase === 'inside'
+            ? isSkillsInterior
+              ? 'skills_interior'
+              : 'hq_interior'
+            : 'exterior';
+        const joltRes = activeJoltCtrl.step({
+          desiredVx: subDesiredVx,
+          desiredVz: subDesiredVz,
+          dt: FIXED_PHYSICS_DT,
+          zone,
+        });
+        posRef.current.x = joltRes.x;
+        posRef.current.y = joltRes.y;
+        posRef.current.z = joltRes.z;
+        groundY = joltRes.y;
+        constraintResult = {
+          x: joltRes.x,
+          z: joltRes.z,
+          vx: joltRes.vx,
+          vz: joltRes.vz,
+          isBlocked: joltRes.isBlocked,
+          contactCount: joltRes.contactCount,
+          colliderId: joltRes.colliderId,
+          contactX: joltRes.contactX,
+          contactZ: joltRes.contactZ,
+          normalX: joltRes.normalX,
+          normalZ: joltRes.normalZ,
+        };
+
+        if (hqInteriorPhase === 'inside') {
+          if (isSkillsInterior) {
+            const nearExit = posRef.current.x >= -33.4 && Math.abs(posRef.current.z) <= 1.6;
+            if (worldStore.getState().hqNearExit !== nearExit) {
+              worldStore.getState().setHqNearExit(nearExit);
+            }
+          } else {
+            const nearExit =
+              posRef.current.z >= 6.4 &&
+              (Math.abs(posRef.current.x - 2.5) <= 1.6 || Math.abs(posRef.current.x + 2.5) <= 1.6);
+            if (worldStore.getState().hqNearExit !== nearExit) {
+              worldStore.getState().setHqNearExit(nearExit);
+            }
+          }
+        }
+      } else if (hqInteriorPhase === 'inside') {
         if (isSkillsInterior) {
           constraintResult = navigator.constrainSkillsInteriorMovement(
             subPrevX,

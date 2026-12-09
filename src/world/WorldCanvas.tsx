@@ -222,6 +222,13 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
           {/* Central Protected District Sidewalks & Curbs */}
           <Sidewalk onSidewalkClick={onGroundClick} />
+
+          {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
+          <PlayableAvatar
+            onInteractLandmark={handleLandmarkInteract}
+            avatarPosRef={avatarPosRef}
+            avatarQuatRef={avatarQuatRef}
+          />
         </WorldPhysics>
 
         {/* 3b. Phase 2.0.5 Waterfront Marine Infrastructure, Seawalls, Promenade & Piers */}
@@ -292,13 +299,6 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
         {/* 5l. Phase 3.0.2 Playable Boundary Visual Debug (Dev toggle only) */}
         <PlayableBoundaryDebug />
-
-        {/* 5m. Phase 3.0 Playable Main Avatar on Central 3x3 Free-Roaming Surface */}
-        <PlayableAvatar
-          onInteractLandmark={handleLandmarkInteract}
-          avatarPosRef={avatarPosRef}
-          avatarQuatRef={avatarQuatRef}
-        />
 
         {/* 6. Active Camera Controller (Orbit vs Story Ground vs Avatar Third-Person) */}
         {cameraMode === 'avatar' ? (
