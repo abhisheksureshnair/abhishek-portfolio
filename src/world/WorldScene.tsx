@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Compass,
   ArrowLeft,
@@ -39,15 +39,41 @@ import { ContactBuildingOverlay } from '@/components/three-world/ContactBuilding
 import { AIResearchOverlay } from '@/components/three-world/AIResearchOverlay';
 import { CloudHubOverlay } from '@/components/three-world/CloudHubOverlay';
 import { WorldLoadingScreen } from './loading/WorldLoadingScreen';
+import { useExperienceTransition } from '@/components/ExperienceTransition';
 
 interface WorldSceneProps {
   onSwitchToStory?: () => void;
 }
 
 export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const { navigateWithTransition } = useExperienceTransition();
   const network = useMemo(() => getCityRoadNetwork(), []);
+
+  // Lock root document scrolling during 3D open-world simulation and reset session state on exit
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      if (document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+      worldStore.getState().resetWorldSession();
+    };
+  }, []);
+
+  const handleBackToStory = useCallback(() => {
+    if (onSwitchToStory) {
+      onSwitchToStory();
+    } else {
+      navigateWithTransition('/story', 'world-exit');
+    }
+  }, [onSwitchToStory, navigateWithTransition]);
+
+  const handleBackToClassic = useCallback(() => {
+    navigateWithTransition('/', 'classic-enter');
+  }, [navigateWithTransition]);
 
   // Store state
   const cameraMode = useWorldStore((s) => s.cameraMode);
@@ -432,7 +458,7 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
   return (
     <div className="relative w-full h-screen min-h-screen overflow-hidden select-none bg-[#090d16]">
       {/* 0. Polished Futuristic Loading Screen with Measurable Asset Telemetry */}
-      <WorldLoadingScreen onSwitchToStory={onSwitchToStory} />
+      <WorldLoadingScreen onSwitchToStory={handleBackToStory} />
 
       {/* 1. Main 3D WebGL Canvas */}
       <WorldCanvas
@@ -485,27 +511,25 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
       >
         {/* Row 1: Left Portfolio Navigation & Right System Controls */}
         <div className="flex items-center justify-between gap-2 w-full">
-          {/* Left: Classic Portfolio Return, Story Switcher & Development Status */}
+          {/* Left: Back to Story, Classic Portfolio Return & Development Status */}
           <div className="flex items-center gap-2 pointer-events-auto flex-wrap">
             <button
-              onClick={() => router.push('/')}
+              onClick={handleBackToStory}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 hover:text-white text-xs font-mono font-bold backdrop-blur-md transition-all shadow-[0_0_15px_rgba(245,158,11,0.25)] hover:scale-105 active:scale-95"
+              title="Return to Developer Story View"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+              <span>Back to Story</span>
+            </button>
+
+            <button
+              onClick={handleBackToClassic}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 border border-white/10 text-zinc-300 hover:text-white text-xs font-semibold backdrop-blur-md transition-all shadow-lg shadow-black/40 hover:scale-105 active:scale-95"
               title="Return to Classic Portfolio"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
               <span className="hidden sm:inline">Classic Portfolio</span>
             </button>
-
-            {onSwitchToStory && (
-              <button
-                onClick={onSwitchToStory}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 hover:text-white text-xs font-mono font-bold backdrop-blur-md transition-all shadow-[0_0_15px_rgba(245,158,11,0.25)] hover:scale-105 active:scale-95"
-                title="Switch to Cinematic Story Scrollytelling Mode"
-              >
-                <Compass className="w-3.5 h-3.5 text-amber-400 animate-spin" />
-                <span>STORY VIEW</span>
-              </button>
-            )}
 
             <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/70 border border-white/10 text-white text-xs font-mono backdrop-blur-md">
               <span
@@ -1130,7 +1154,7 @@ export const WorldScene: React.FC<WorldSceneProps> = ({ onSwitchToStory }) => {
         onClose={() => setSelectedOverlay(null)}
         onExplorePortfolio={() => {
           setSelectedOverlay(null);
-          router.push('/experience');
+          handleBackToStory();
         }}
       />
       <AboutBuildingOverlay

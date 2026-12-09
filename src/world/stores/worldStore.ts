@@ -200,6 +200,7 @@ export interface WorldState {
   setHqNearExit: (near: boolean) => void;
   setHqHighlightedPanel: (id: string | null) => void;
   setHqExpandedPanel: (id: string | null) => void;
+  resetWorldSession: () => void;
 }
 
 type Listener = () => void;
@@ -316,6 +317,25 @@ let state: WorldState = {
   setHqNearExit: (hqNearExit) => update({ hqNearExit }),
   setHqHighlightedPanel: (hqHighlightedPanel) => update({ hqHighlightedPanel }),
   setHqExpandedPanel: (hqExpandedPanel) => update({ hqExpandedPanel }),
+  resetWorldSession: () =>
+    update({
+      isSceneReady: false,
+      isAvatarReady: false,
+      isWorldRevealed: false,
+      isAvatarControlsEnabled: false,
+      isPointerLocked: false,
+      selectedLandmark: null,
+      hoveredLandmark: null,
+      activeLandmarkPrompt: null,
+      isInteracting: false,
+      hqInteriorPhase: 'outside',
+      activeInteriorBuilding: null,
+      hqDoorsOpen: false,
+      skillsDoorsOpen: false,
+      hqNearExit: false,
+      hqHighlightedPanel: null,
+      hqExpandedPanel: null,
+    }),
 };
 
 const listeners = new Set<Listener>();

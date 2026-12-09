@@ -1,4 +1,4 @@
-import React, { Suspense, useRef, useCallback } from 'react';
+import React, { Suspense, useRef, useCallback, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useWorldStore, worldStore } from './stores/worldStore';
@@ -73,6 +73,16 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   const avatarQuatRef = useRef<THREE.Quaternion>(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
   const initialCameraModeRef = useRef(worldStore.getState().cameraMode);
   const isInitialAvatar = initialCameraModeRef.current === 'avatar';
+  const glCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (glCleanupRef.current) {
+        glCleanupRef.current();
+        glCleanupRef.current = null;
+      }
+    };
+  }, []);
 
   const handleLandmarkInteract = useCallback(
     (landmarkId: string) => {
@@ -143,17 +153,52 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         gl.shadowMap.type = THREE.PCFShadowMap;
 
         const canvasEl = gl.domElement;
-        canvasEl.addEventListener('webglcontextlost', (event) => {
+        const handleContextLost = (event: Event) => {
           event.preventDefault();
           avatarGameplayState.webglContextLost = true;
           avatarGameplayState.freezeDiagnosis = 'GL_CONTEXT_LOST';
           console.warn('[WorldCanvas] WebGL context lost — waiting for browser restoration.');
-        });
-        canvasEl.addEventListener('webglcontextrestored', () => {
+        };
+        const handleContextRestored = () => {
           avatarGameplayState.webglContextLost = false;
           avatarGameplayState.freezeDiagnosis = 'OK';
           console.info('[WorldCanvas] WebGL context restored cleanly.');
-        });
+        };
+
+        canvasEl.addEventListener('webglcontextlost', handleContextLost);
+        canvasEl.addEventListener('webglcontextrestored', handleContextRestored);
+
+        glCleanupRef.current = () => {
+          canvasEl.removeEventListener('webglcontextlost', handleContextLost);
+          canvasEl.removeEventListener('webglcontextrestored', handleContextRestored);
+
+          scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.geometry) {
+              mesh.geometry.dispose();
+            }
+            if (mesh.material) {
+              const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mat of materials) {
+                for (const value of Object.values(mat)) {
+                  if (value && typeof value === 'object' && 'isTexture' in value && value.isTexture) {
+                    (value as THREE.Texture).dispose();
+                  }
+                }
+                mat.dispose();
+              }
+            }
+          });
+
+          gl.dispose();
+
+          if (typeof window !== 'undefined') {
+            delete (window as any).__scene;
+            delete (window as any).__gl;
+            delete (window as any).__camera;
+            delete (window as any).__r3fState;
+          }
+        };
 
         worldStore.getState().setIsSceneReady(true);
       }}

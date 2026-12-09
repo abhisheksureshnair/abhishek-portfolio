@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
-import { FileText, Menu, X, Command, Compass, ArrowUpRight, GitBranch } from 'lucide-react';
+import { FileText, Menu, X, Command, BookOpen, ArrowUpRight, GitBranch } from 'lucide-react';
 import Link from 'next/link';
 import { PerformanceSelector } from './PerformanceControl';
+import { useExperienceTransition } from './ExperienceTransition';
 
 interface NavbarProps {
   onOpenResume: () => void;
@@ -14,6 +15,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { navigateWithTransition } = useExperienceTransition();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 100,
@@ -97,15 +99,21 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
             {/* Visual Quality / Performance Tier Control */}
             <PerformanceSelector />
 
-            {/* Experience Mode Button */}
+            {/* Story View Mode Button */}
             <Link
-              href="/experience?view=world"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 hover:text-white hover:bg-indigo-600/30 text-xs font-mono font-bold transition-all shadow-sm"
-              title="Enter 3D Open-World Experience"
+              href="/story"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  navigateWithTransition('/story', 'story-enter');
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:text-white hover:bg-amber-600/25 text-xs font-mono font-bold transition-all shadow-sm"
+              title="Explore My Interactive Developer Story"
               data-cursor="pointer"
             >
-              <Compass className="w-3.5 h-3.5 text-cyan-400" />
-              <span>3D WORLD</span>
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span>EXPLORE MY STORY</span>
             </Link>
 
             {/* GitHub Universe Nexus Button */}
@@ -147,10 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
           {/* Mobile Menu Button */}
           <div className="flex lg:hidden items-center gap-2">
             <Link
-              href="/experience"
-              className="px-2.5 py-1.5 rounded-lg bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 text-xs font-mono font-bold"
+              href="/story"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  navigateWithTransition('/story', 'story-enter');
+                }
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold"
+              title="Explore My Story"
             >
-              3D
+              STORY
             </Link>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -175,12 +190,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
           >
             <div className="flex flex-col gap-3">
               <Link
-                href="/experience?view=world"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-mono text-xs font-bold shadow-lg shadow-indigo-600/30"
+                href="/story"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    navigateWithTransition('/story', 'story-enter');
+                  }
+                }}
+                className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white font-mono text-xs font-bold shadow-lg shadow-amber-600/30"
               >
-                <span>ENTER 3D DEVELOPER UNIVERSE</span>
-                <Compass className="w-4 h-4" />
+                <span>EXPLORE MY STORY</span>
+                <BookOpen className="w-4 h-4" />
               </Link>
 
               <Link
