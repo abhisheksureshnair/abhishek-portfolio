@@ -136,6 +136,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
   const vfxTelemetry = useWorldStore((s) => s.vfxTelemetry);
   const vfxEnabled = useWorldStore((s) => s.vfxEnabled);
   const toggleVfxEnabled = useWorldStore((s) => s.toggleVfxEnabled);
+  const streamingTelemetry = useWorldStore((s) => s.streamingTelemetry);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Auto-collapse telemetry inside HQ so spatial panels stay unobstructed
@@ -311,6 +312,24 @@ export const PerformanceMonitorHUD: React.FC = () => {
                     {vfxTelemetry.backend.toUpperCase()} ({vfxTelemetry.activeParticles}/{vfxTelemetry.maxParticles}, {vfxTelemetry.activeEmitters} em)
                   </span>
                 </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Chunks:</span>
+                  <span className="font-bold text-indigo-300">
+                    {streamingTelemetry.loadedChunks}/{streamingTelemetry.totalChunks} ({streamingTelemetry.currentChunkId})
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Region:</span>
+                  <span className="font-bold text-zinc-200">
+                    {streamingTelemetry.currentRegion} (Playable: {streamingTelemetry.activePlayableBlocks} blocks)
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-zinc-400">
+                  <span>Streamed Bodies:</span>
+                  <span className="font-bold text-emerald-300">
+                    {streamingTelemetry.streamedPhysicsBodies} ({streamingTelemetry.streamingUpdateMs} ms)
+                  </span>
+                </div>
               </>
             )}
             {process.env.NODE_ENV !== 'production' && (
@@ -358,7 +377,7 @@ export const PerformanceMonitorHUD: React.FC = () => {
               </div>
             )}
             <div className="mt-2 pt-2 border-t border-white/10 text-[9px] text-zinc-400 leading-tight">
-              Phase 4.0.7 Engine Telemetry
+              Phase 4.0.8 Engine Telemetry
             </div>
           </div>
         )}

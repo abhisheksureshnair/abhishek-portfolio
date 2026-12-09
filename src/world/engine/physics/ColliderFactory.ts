@@ -3,6 +3,7 @@ import { COLLISION_LAYERS } from './CollisionLayers';
 import { ColliderShapeDescriptor, PhysicsBodyDescriptor } from './PhysicsTypes';
 import { getCityRoadNetwork } from '../../WorldConfig';
 import { getDistrictFreeRoamNavigator } from '../../avatar/districtFreeRoamNavigator';
+import { EXPANDED_PLAYABLE_BOUNDS } from '../core/EngineConfig';
 
 /**
  * Creates a Jolt Shape from a ColliderShapeDescriptor and immediately destroys
@@ -66,7 +67,7 @@ export function buildWorldCollisionDescriptors(): PhysicsBodyDescriptor[] {
     layer: COLLISION_LAYERS.STATIC_GROUND,
     motionType: 'static',
     position: [0, -0.28, 0],
-    shape: { type: 'box', halfExtents: [85, 0.5, 85] },
+    shape: { type: 'box', halfExtents: [160, 0.5, 160] },
     friction: 0.8,
   });
 
@@ -94,13 +95,13 @@ export function buildWorldCollisionDescriptors(): PhysicsBodyDescriptor[] {
     friction: 0.8,
   });
 
-  // 2. District Perimeter Boundary Walls (matching nav.bounds ± avatarRadius)
+  // 2. Expanded Playable District Perimeter Boundary Walls (49 blocks: Central + Zone A [-145, +145])
   const wallHalfThickness = 1.0;
   const wallHalfHeight = 3.0;
-  const minX = nav.bounds.minX - nav.avatarRadius;
-  const maxX = nav.bounds.maxX + nav.avatarRadius;
-  const minZ = nav.bounds.minZ - nav.avatarRadius;
-  const maxZ = nav.bounds.maxZ + nav.avatarRadius;
+  const minX = EXPANDED_PLAYABLE_BOUNDS.minX - nav.avatarRadius;
+  const maxX = EXPANDED_PLAYABLE_BOUNDS.maxX + nav.avatarRadius;
+  const minZ = EXPANDED_PLAYABLE_BOUNDS.minZ - nav.avatarRadius;
+  const maxZ = EXPANDED_PLAYABLE_BOUNDS.maxZ + nav.avatarRadius;
   const spanX = (maxX - minX) / 2 + wallHalfThickness * 2;
   const spanZ = (maxZ - minZ) / 2 + wallHalfThickness * 2;
 

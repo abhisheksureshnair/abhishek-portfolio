@@ -36,6 +36,7 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
   private disposed = false;
   private worldCollidersRegistered = false;
   private errorMessage: string | null = null;
+  private readonly chunkBodies = new Map<string, string[]>();
 
   // Fixed-timestep accumulator (60Hz target with bounded substeps)
   private accumulator = 0;
@@ -99,6 +100,41 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
   public addBody(desc: PhysicsBodyDescriptor): void {
     if (!this.initialized || !this.registry) return;
     this.registry.addBody(desc);
+  }
+
+  public addChunkBodies(chunkId: string, descriptors: PhysicsBodyDescriptor[]): void {
+    if (!this.initialized || !this.registry || descriptors.length === 0) return;
+    const existing = this.chunkBodies.get(chunkId) ?? [];
+    for (const desc of descriptors) {
+      this.registry.addBody(desc);
+      if (!existing.includes(desc.id)) {
+        existing.push(desc.id);
+      }
+    }
+    this.chunkBodies.set(chunkId, existing);
+    this.physicsSystem?.OptimizeBroadPhase();
+  }
+
+  public removeChunkBodies(chunkId: string): number {
+    if (!this.initialized || !this.registry) return 0;
+    const ids = this.chunkBodies.get(chunkId);
+    if (!ids) return 0;
+    let removed = 0;
+    for (const id of ids) {
+      if (this.registry.removeBody(id)) {
+        removed++;
+      }
+    }
+    this.chunkBodies.delete(chunkId);
+    return removed;
+  }
+
+  public getStreamedBodyCount(): number {
+    let total = 0;
+    for (const ids of this.chunkBodies.values()) {
+      total += ids.length;
+    }
+    return total;
   }
 
   public step(dt: number): void {
@@ -217,6 +253,7 @@ export class JoltPhysicsEngine implements IPhysicsEngine {
     this.disposed = true;
     this.initialized = false;
 
+    this.chunkBodies.clear();
     if (this.registry) {
       this.registry.dispose();
       this.registry = null;

@@ -69,6 +69,18 @@ export class PhysicsBodyRegistry {
     return entry;
   }
 
+  public removeBody(id: string): boolean {
+    const entry = this.bodies.get(id);
+    if (!entry) return false;
+    const { Jolt, bodyInterface } = this;
+    bodyInterface.RemoveBody(entry.bodyId);
+    bodyInterface.DestroyBody(entry.bodyId);
+    Jolt.destroy(entry.bodyId);
+    this.bodies.delete(id);
+    this.indexToId.delete(entry.bodyIndexAndSeq);
+    return true;
+  }
+
   public getIdByBodyIndex(indexAndSeq: number): string | null {
     return this.indexToId.get(indexAndSeq) ?? null;
   }

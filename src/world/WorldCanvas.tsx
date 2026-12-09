@@ -15,6 +15,7 @@ import { ensureMeshoptDecoder } from './engine/assets/MeshoptConfig';
 import { loadJoltWasm } from './engine/physics/JoltPhysicsEngine';
 import { loadRecastWasm } from './engine/navigation/RecastNavigationEngine';
 import { VFXWorldProvider } from './engine/vfx/VFXWorldProvider';
+import { WorldEngineProvider } from './engine/core/WorldEngineProvider';
 import { Terrain } from './terrain/Terrain';
 import { Sidewalk } from './sidewalks/Sidewalk';
 import { UnifiedCityRoads } from './roads/UnifiedCityRoads';
@@ -233,6 +234,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         {/* 3. Physics & Navigation Foundations */}
         <NavigationWorldProvider>
           <WorldPhysics>
+            <WorldEngineProvider />
             {/* Continuous Organic Island Landmass Ground Terrain */}
             <Terrain onGroundClick={onGroundClick} />
 
