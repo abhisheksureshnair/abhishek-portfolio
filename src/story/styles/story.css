@@ -1,0 +1,191 @@
+/* ==========================================================================
+   Beyond the Horizon — Story View Design System
+   Isolated to .story-root so other portfolio views remain untouched.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+.story-root {
+  --story-bg-deep: #050810;
+  --story-bg-secondary: #0b101b;
+  --story-bg-nebula: #142238;
+  --story-text-primary: #e7ecf4;
+  --story-text-secondary: #94a3b8;
+  --story-accent-solar: #c69c63;
+  --story-accent-orbital: #6499c9;
+  --story-border-subtle: rgba(231, 236, 244, 0.1);
+  --story-border-solar: rgba(198, 156, 99, 0.35);
+  --story-border-orbital: rgba(100, 153, 201, 0.35);
+  --font-story-heading: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-story-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-story-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  position: relative;
+  min-height: 100vh;
+  background-color: var(--story-bg-deep);
+  color: var(--story-text-primary);
+  font-family: var(--font-story-body), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(1rem, 0.95rem + 0.18vw, 1.125rem);
+  line-height: 1.6;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+.story-root ::selection {
+  background-color: rgba(198, 156, 99, 0.28);
+  color: #e7ecf4;
+}
+
+.story-heading {
+  font-family: var(--font-story-heading), "Space Grotesk", sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.story-mono {
+  font-family: var(--font-story-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Subtle atmospheric horizon glow — realistic deep space, no neon */
+.story-horizon-glow {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(20, 34, 56, 0.55) 0%, rgba(5, 8, 16, 0) 70%),
+    radial-gradient(ellipse 55% 35% at 50% 0%, rgba(100, 153, 201, 0.07) 0%, rgba(5, 8, 16, 0) 65%);
+}
+
+/* Editorial interstellar surface card (structured, crisp, non-glassmorphism) */
+.story-panel {
+  background-color: rgba(8, 12, 22, 0.9);
+  border: 1px solid var(--story-border-subtle);
+  transition: border-color 0.28s ease, background-color 0.28s ease, transform 0.28s ease;
+}
+
+.story-panel:hover {
+  background-color: rgba(16, 26, 44, 0.72);
+  border-color: rgba(198, 156, 99, 0.34);
+}
+
+.story-editorial-column {
+  background-color: rgba(5, 8, 16, 0.88);
+  border: 1px solid rgba(231, 236, 244, 0.1);
+}
+
+/* Chapter reveal transitions */
+.story-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.story-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Hairline orbital divider */
+.story-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(231, 236, 244, 0) 0%,
+    rgba(198, 156, 99, 0.35) 25%,
+    rgba(100, 153, 201, 0.35) 75%,
+    rgba(231, 236, 244, 0) 100%
+  );
+}
+
+/* Scroll indicator subtle pulse */
+@keyframes story-scroll-line {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(120%);
+    opacity: 0;
+  }
+}
+
+.story-scroll-beam {
+  animation: story-scroll-line 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .story-scroll-beam {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.7;
+  }
+}

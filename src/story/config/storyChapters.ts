@@ -1,0 +1,95 @@
+import { StoryChapterMeta } from '@/story/types/story.types';
+
+export const STORY_CHAPTERS: StoryChapterMeta[] = [
+  {
+    id: 'launch',
+    index: 0,
+    code: 'CH 01',
+    title: 'The Launch',
+    navLabel: 'Launch',
+    subtitle: 'Beyond the Horizon',
+    coordinates: '00.00° N • IGNITION',
+    environmentPreset: {
+      depthFactor: 0.0,
+      accentToken: 'solar',
+    },
+  },
+  {
+    id: 'origin',
+    index: 1,
+    code: 'CH 02',
+    title: 'The Origin',
+    navLabel: 'Origin',
+    subtitle: 'Foundations & Academic Trajectory',
+    coordinates: '14.20° N • ORBITAL ENTRY',
+    environmentPreset: {
+      depthFactor: 0.16,
+      accentToken: 'orbital',
+    },
+  },
+  {
+    id: 'mission-control',
+    index: 2,
+    code: 'CH 03',
+    title: 'Mission Control',
+    navLabel: 'Experience',
+    subtitle: 'Professional Engineering Operations',
+    coordinates: '28.65° N • TELEMETRY',
+    environmentPreset: {
+      depthFactor: 0.33,
+      accentToken: 'solar',
+    },
+  },
+  {
+    id: 'technology',
+    index: 3,
+    code: 'CH 04',
+    title: 'The Technology System',
+    navLabel: 'Systems',
+    subtitle: 'Core Engineering Architecture & Stack',
+    coordinates: '42.90° N • PROPULSION',
+    environmentPreset: {
+      depthFactor: 0.5,
+      accentToken: 'orbital',
+    },
+  },
+  {
+    id: 'completed-missions',
+    index: 4,
+    code: 'CH 05',
+    title: 'Completed Missions',
+    navLabel: 'Missions',
+    subtitle: 'Production Systems & Independent Builds',
+    coordinates: '61.40° N • DEEP SPACE',
+    environmentPreset: {
+      depthFactor: 0.66,
+      accentToken: 'solar',
+    },
+  },
+  {
+    id: 'beyond',
+    index: 5,
+    code: 'CH 06',
+    title: 'Beyond the Known',
+    navLabel: 'Beyond',
+    subtitle: 'AI, Machine Learning & Active Exploration',
+    coordinates: '84.10° N • HORIZON',
+    environmentPreset: {
+      depthFactor: 0.83,
+      accentToken: 'orbital',
+    },
+  },
+  {
+    id: 'contact',
+    index: 6,
+    code: 'CH 07',
+    title: 'The Next Destination',
+    navLabel: 'Contact',
+    subtitle: 'Establish Transmission & Next Course',
+    coordinates: '99.99° N • RENDEZVOUS',
+    environmentPreset: {
+      depthFactor: 1.0,
+      accentToken: 'solar',
+    },
+  },
+];
