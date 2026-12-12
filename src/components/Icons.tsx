@@ -1,6 +1,11 @@
 import React from 'react';
 
-export const LinkedinIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+interface IconProps {
+  className?: string;
+}
+
+/** LinkedIn brand icon SVG. */
+export const LinkedinIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) => (
   <svg
     className={className}
     fill="currentColor"
@@ -11,7 +16,8 @@ export const LinkedinIcon: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
-export const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+/** GitHub brand icon SVG. */
+export const GithubIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) => (
   <svg
     className={className}
     fill="currentColor"
