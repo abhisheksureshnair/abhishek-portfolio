@@ -66,8 +66,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onOpenResume }) 
           origin: { y: 0.8 },
           colors: ['#6366f1', '#38bdf8', '#c084fc', '#34d399']
         });
-      } catch (err) {}
-    } catch (err) {
+      } catch {
+        // Confetti is decorative; ignore failures in restricted environments.
+      }
+    } catch {
       setIsSubmitting(false);
       setFormSubmitted(true);
     }
