@@ -13,9 +13,8 @@
 ## Portfolio Experiences
 
 1. **Classic Portfolio (`/`)**: Fast, accessible, WebGL-free portfolio showcasing experience, skills, projects, and resume/contact links.
-2. **Story View (`/story` / `/experience`)**: Scrollytelling career journey without WebGL initialization overhead.
-3. **3D Open World (`/world`)**: Interactive coastal metropolis built with React Three Fiber, Three.js, Jolt Physics WASM, and Recast Navigation WASM.
-4. **GitHub Code Nexus (`/github-universe`)**: Animated developer profile explorer backed by `/api/github`.
+2. **3D Open World (`/world`)**: Interactive coastal metropolis built with React Three Fiber, Three.js, Jolt Physics WASM, and Recast Navigation WASM.
+3. **GitHub Code Nexus (`/github-universe`)**: Animated developer profile explorer backed by `/api/github`.
 
 ---
 
@@ -23,7 +22,7 @@
 
 ```mermaid
 flowchart TD
-  App["Next.js 16.3.4 App Router"] --> Classic["Classic Portfolio (/) & Story (/story) — No WebGL"]
+  App["Next.js 16.3.4 App Router"] --> Classic["Classic Portfolio (/) — No WebGL"]
   App --> World["3D World (/world) — React Three Fiber + Three.js 0.182.0"]
   World --> Core["WorldEngine & WorldEngineProvider (Lifecycle & 8 Hz Streaming)"]
   Core --> Streaming["ChunkManager & StreamingScheduler (100x 80m Chunks, 24m Hysteresis)"]
@@ -90,7 +89,7 @@ npm run start
 
 ### Benchmark Reproduction
 1. Run `npm run build` and `npx next start -p 3005`.
-2. Launch hardware-accelerated Chrome with `--enable-webgl --ignore-gpu-blocklist` at `1280×720` (`high` quality) and measure `/`, `/story`, `/experience`, and `/world` via Chrome DevTools / CDP.
+2. Launch hardware-accelerated Chrome with `--enable-webgl --ignore-gpu-blocklist` at `1280×720` (`high` quality) and measure `/`, `/experience`, and `/world` via Chrome DevTools / CDP.
 
 ---
 

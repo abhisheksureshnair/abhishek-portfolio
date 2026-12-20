@@ -1,18 +1,12 @@
-import { Metadata } from 'next';
-import { StoryExperience } from '@/story/components/StoryExperience';
+import type { Metadata } from 'next';
+import { FloatingKingdomClient } from '@/story/FloatingKingdomClient';
 
 export const metadata: Metadata = {
-  title: 'Abhishek S Nair | Beyond the Horizon — Story View',
+  title: 'The Floating Kingdom | Abhishek S Nair — Story Portfolio',
   description:
-    'Beyond the Horizon — An interstellar, chapter-driven portfolio of Abhishek S Nair covering full-stack, mobile, real-time systems, and AI engineering.',
-  openGraph: {
-    title: 'Abhishek S Nair | Beyond the Horizon',
-    description:
-      'Explore the chapter-driven developer story of Abhishek S Nair.',
-    images: ['/profile.webp'],
-  },
+    'A cinematic, scroll-driven fantasy journey through seven floating realms showcasing the software engineering work and story of Abhishek S Nair.',
 };
 
 export default function StoryPage() {
-  return <StoryExperience />;
+  return <FloatingKingdomClient />;
 }

@@ -7,12 +7,10 @@ import { Compass, AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useExperienceTransition } from '@/components/ExperienceTransition';
 
 interface WorldLoadingScreenProps {
-  onSwitchToStory?: () => void;
   onEnterWorldOverride?: () => void;
 }
 
 export const WorldLoadingScreen: React.FC<WorldLoadingScreenProps> = ({
-  onSwitchToStory,
   onEnterWorldOverride,
 }) => {
   const { active, progress, errors, item, loaded, total } = useProgress();
@@ -172,16 +170,12 @@ export const WorldLoadingScreen: React.FC<WorldLoadingScreenProps> = ({
 
           <button
             onClick={() => {
-              if (onSwitchToStory) {
-                onSwitchToStory();
-              } else {
-                navigateWithTransition('/story', 'world-exit');
-              }
+              navigateWithTransition('/', 'classic-enter');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:text-white text-xs font-mono transition-all hover:scale-105 active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/15 text-zinc-300 hover:text-white text-xs font-mono transition-all hover:scale-105 active:scale-95"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Story</span>
+            <span>Classic Portfolio</span>
           </button>
         </div>
       </div>

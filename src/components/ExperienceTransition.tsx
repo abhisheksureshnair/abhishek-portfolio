@@ -2,9 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, Compass, Sparkles } from 'lucide-react';
+import { Compass, Sparkles } from 'lucide-react';
 
-export type TransitionVariant = 'story-enter' | 'world-enter' | 'world-exit' | 'classic-enter';
+export type TransitionVariant = 'world-enter' | 'classic-enter';
 
 interface TransitionState {
   active: boolean;
@@ -34,7 +34,7 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
   const [state, setState] = useState<TransitionState>({
     active: false,
     phase: 'idle',
-    variant: 'story-enter',
+    variant: 'classic-enter',
     targetPath: null,
   });
 
@@ -79,7 +79,7 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
           setState({
             active: false,
             phase: 'idle',
-            variant: 'story-enter',
+            variant: 'classic-enter',
             targetPath: null,
           });
         }, fadeMs);
@@ -88,7 +88,7 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
   }, [pathname, state.active, state.targetPath, prefersReducedMotion]);
 
   const navigateWithTransition = useCallback(
-    (href: string, variant: TransitionVariant = 'story-enter') => {
+    (href: string, variant: TransitionVariant = 'classic-enter') => {
       const normalizedTarget = href.split('?')[0];
       if (pathname === normalizedTarget) {
         router.push(href);
@@ -120,7 +120,7 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
         setState({
           active: false,
           phase: 'idle',
-          variant: 'story-enter',
+          variant: 'classic-enter',
           targetPath: null,
         });
       }, 4500);
@@ -129,7 +129,6 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
   );
 
   const isWorldEnter = state.variant === 'world-enter';
-  const isStoryEnter = state.variant === 'story-enter';
 
   return (
     <ExperienceTransitionContext.Provider
@@ -152,8 +151,6 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
           } ${
             isWorldEnter
               ? 'bg-[#030509]'
-              : isStoryEnter
-              ? 'bg-[#050505]'
               : 'bg-[#030508]'
           }`}
         >
@@ -162,8 +159,6 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
             className={`absolute inset-0 pointer-events-none ${
               isWorldEnter
                 ? 'bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.16)_0%,rgba(3,5,9,0.96)_68%)]'
-                : isStoryEnter
-                ? 'bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.14)_0%,rgba(5,5,5,0.96)_68%)]'
                 : 'bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.12)_0%,rgba(3,5,8,0.96)_68%)]'
             }`}
           />
@@ -173,15 +168,11 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
               className={`w-12 h-12 rounded-2xl border flex items-center justify-center backdrop-blur-md ${
                 isWorldEnter
                   ? 'bg-cyan-950/50 border-cyan-400/40 text-cyan-300 shadow-[0_0_30px_rgba(6,182,212,0.3)]'
-                  : isStoryEnter
-                  ? 'bg-amber-950/50 border-amber-500/40 text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.25)]'
                   : 'bg-indigo-950/50 border-indigo-400/40 text-indigo-300 shadow-[0_0_30px_rgba(99,102,241,0.25)]'
               }`}
             >
               {isWorldEnter ? (
                 <Compass className="w-6 h-6 animate-spin" style={{ animationDuration: '3s' }} />
-              ) : isStoryEnter ? (
-                <BookOpen className="w-5 h-5" />
               ) : (
                 <Sparkles className="w-5 h-5" />
               )}
@@ -191,17 +182,11 @@ export const ExperienceTransitionProvider: React.FC<{ children: React.ReactNode 
               className={`text-[11px] font-mono font-bold uppercase tracking-[0.22em] ${
                 isWorldEnter
                   ? 'text-cyan-300'
-                  : isStoryEnter
-                  ? 'text-amber-300'
                   : 'text-indigo-300'
               }`}
             >
               {isWorldEnter
                 ? 'Initializing 3D Developer Universe'
-                : isStoryEnter
-                ? 'Opening Developer Story'
-                : state.variant === 'world-exit'
-                ? 'Returning to Story'
                 : 'Returning to Classic Portfolio'}
             </span>
           </div>

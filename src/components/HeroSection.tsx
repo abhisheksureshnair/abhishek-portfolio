@@ -3,13 +3,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowDown, FileText, Sparkles, BookOpen, GitBranch, Mail, RotateCcw } from 'lucide-react';
+import { ArrowDown, FileText, Sparkles, GitBranch, Mail, RotateCcw } from 'lucide-react';
 import { PERSONAL_INFO } from '../data/portfolioData';
 import { HeroCanvas } from './HeroCanvas';
 import { GithubIcon, LinkedinIcon } from './Icons';
 import { InteractivePortrait } from './portrait-3d/InteractivePortrait';
 import { SectionBackdrop } from './background/SectionBackdrop';
-import { useExperienceTransition } from './ExperienceTransition';
 
 interface HeroSectionProps {
   onOpenResume?: () => void;
@@ -18,7 +17,6 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenResume, onReplayIntro }) => {
   const letters = 'ABHISHEK S NAIR'.split('');
-  const { navigateWithTransition } = useExperienceTransition();
 
   return (
     <section className="relative min-h-screen flex flex-col justify-between pt-28 sm:pt-36 pb-16 overflow-hidden bg-[#030508]">
@@ -149,24 +147,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenResume, onReplay
                 <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
               </a>
 
-              {/* 2. Explore My Story */}
-              <Link
-                href="/story"
-                onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                    e.preventDefault();
-                    navigateWithTransition('/story', 'story-enter');
-                  }
-                }}
-                className="px-5 py-3.5 rounded-2xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/40 text-amber-200 hover:text-white font-mono font-bold text-xs tracking-wider flex items-center gap-2 shadow-lg shadow-amber-500/15 transition-all transform hover:-translate-y-0.5"
-                data-cursor="pointer"
-                title="Explore My Interactive Developer Story & Journey"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                <span>EXPLORE MY STORY</span>
-              </Link>
-
-              {/* 3. GitHub Universe */}
+              {/* 2. GitHub Universe */}
               <Link
                 href="/github-universe"
                 className="px-4 py-3.5 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 hover:border-cyan-500/50 text-cyan-300 font-mono font-bold text-xs tracking-wider flex items-center gap-2 transition-all shadow-md"

@@ -2,10 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
-import { FileText, Menu, X, Command, BookOpen, ArrowUpRight, GitBranch } from 'lucide-react';
+import { FileText, Menu, X, Command, ArrowUpRight, GitBranch } from 'lucide-react';
 import Link from 'next/link';
 import { PerformanceSelector } from './PerformanceControl';
-import { useExperienceTransition } from './ExperienceTransition';
 
 interface NavbarProps {
   onOpenResume: () => void;
@@ -15,7 +14,6 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { navigateWithTransition } = useExperienceTransition();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 100,
@@ -99,23 +97,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
             {/* Visual Quality / Performance Tier Control */}
             <PerformanceSelector />
 
-            {/* Story View Mode Button */}
-            <Link
-              href="/story"
-              onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  navigateWithTransition('/story', 'story-enter');
-                }
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:text-white hover:bg-amber-600/25 text-xs font-mono font-bold transition-all shadow-sm"
-              title="Explore My Interactive Developer Story"
-              data-cursor="pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              <span>EXPLORE MY STORY</span>
-            </Link>
-
             {/* GitHub Universe Nexus Button */}
             <Link
               href="/github-universe"
@@ -154,19 +135,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
 
           {/* Mobile Menu Button */}
           <div className="flex lg:hidden items-center gap-2">
-            <Link
-              href="/story"
-              onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  navigateWithTransition('/story', 'story-enter');
-                }
-              }}
-              className="px-2.5 py-1.5 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold"
-              title="Explore My Story"
-            >
-              STORY
-            </Link>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-300 hover:text-white"
@@ -189,21 +157,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenCommandK }) 
             className="fixed inset-x-0 top-[65px] z-30 bg-[#030508]/95 backdrop-blur-2xl border-b border-zinc-800 p-6 lg:hidden shadow-2xl"
           >
             <div className="flex flex-col gap-3">
-              <Link
-                href="/story"
-                onClick={(e) => {
-                  setMobileMenuOpen(false);
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                    e.preventDefault();
-                    navigateWithTransition('/story', 'story-enter');
-                  }
-                }}
-                className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 text-white font-mono text-xs font-bold shadow-lg shadow-amber-600/30"
-              >
-                <span>EXPLORE MY STORY</span>
-                <BookOpen className="w-4 h-4" />
-              </Link>
-
               <Link
                 href="/github-universe"
                 onClick={() => setMobileMenuOpen(false)}
