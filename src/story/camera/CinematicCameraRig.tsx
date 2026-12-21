@@ -15,18 +15,44 @@ function smoothEase(t: number): number {
 }
 
 /**
- * Remaps normalized scroll progress [0, 1] into arc-length curve parameter [0, 1]
- * using the keyframe spacing so every chapter sits at its exact authored `t`.
+ * Builds an arc-length lookup per keyframe interval, preserving each authored
+ * keyframe position while avoiding spline-speed changes within that interval.
  */
-function buildArcProgress(curve: THREE.CatmullRomCurve3, count: number): Float32Array {
-  const table = new Float32Array(count);
-  const divisions = Math.max(1, count - 1);
-  for (let i = 0; i <= divisions; i++) {
-    table[i] = i / divisions;
+function buildArcProgress(
+  curve: THREE.CatmullRomCurve3,
+  count: number,
+  samplesPerSegment = 32
+): { parameters: Float32Array; distances: Float32Array }[] {
+  const segmentCount = Math.max(1, count - 1);
+  const segments: { parameters: Float32Array; distances: Float32Array }[] = [];
+
+  for (let segment = 0; segment < segmentCount; segment++) {
+    const parameters = new Float32Array(samplesPerSegment + 1);
+    const distances = new Float32Array(samplesPerSegment + 1);
+    const previous = new THREE.Vector3();
+    const current = new THREE.Vector3();
+    let length = 0;
+    curve.getPoint(segment / segmentCount, previous);
+
+    for (let sample = 0; sample <= samplesPerSegment; sample++) {
+      const parameter = (segment + sample / samplesPerSegment) / segmentCount;
+      parameters[sample] = parameter;
+      if (sample > 0) {
+        curve.getPoint(parameter, current);
+        length += current.distanceTo(previous);
+        distances[sample] = length;
+        previous.copy(current);
+      }
+    }
+
+    if (length > 0) {
+      for (let sample = 1; sample <= samplesPerSegment; sample++) {
+        distances[sample] /= length;
+      }
+    }
+    segments.push({ parameters, distances });
   }
-  // Precompute arc-length table for smooth constant-feel transitions
-  curve.updateArcLengths();
-  return table;
+  return segments;
 }
 
 /**
@@ -103,9 +129,18 @@ export const CinematicCameraRig: React.FC = () => {
       if (p >= a && p <= b) {
         const span = Math.max(0.0001, b - a);
         const local = (p - a) / span;
-        // Blend linear with gentle easing so continuous scroll never stalls completely
-        const eased = local * 0.65 + smoothEase(local) * 0.35;
-        return arcSamples[i] + (arcSamples[i + 1] - arcSamples[i]) * eased;
+        // Keep authored progress landmarks fixed, easing distance within each span.
+        const distance = local * 0.65 + smoothEase(local) * 0.35;
+        const segment = arcSamples[i];
+        let upper = 1;
+        while (upper < segment.distances.length - 1 && segment.distances[upper] < distance) upper++;
+        const lower = upper - 1;
+        const distanceSpan = segment.distances[upper] - segment.distances[lower];
+        const segmentT =
+          distanceSpan > 0
+            ? (distance - segment.distances[lower]) / distanceSpan
+            : 0;
+        return segment.parameters[lower] + (segment.parameters[upper] - segment.parameters[lower]) * segmentT;
       }
     }
     return p;

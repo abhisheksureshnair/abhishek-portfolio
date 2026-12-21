@@ -1,5 +1,14 @@
-import { PERSONAL_INFO, INNSPARK_EMPLOYMENT } from '@/data/portfolioData';
+import { SKILL_CATEGORIES, PERSONAL_INFO, INNSPARK_EMPLOYMENT } from '@/data/portfolioData';
 import type { CameraKeyframe, ChapterDefinition } from '../types/kingdom.types';
+
+const portfolioSkills = SKILL_CATEGORIES.flatMap((category) => category.skills).map((skill) => skill.toLowerCase());
+const knowledgeTechnologyTags = [
+  { label: 'React.js', matches: ['react.js', 'react'] },
+  { label: 'React Native', matches: ['react native', 'react-native'] },
+  { label: 'Flutter', matches: ['flutter'] },
+  { label: 'JavaScript', matches: ['javascript'] },
+  { label: 'Node.js', matches: ['node.js', 'node'] },
+].filter((entry) => entry.matches.some((technology) => portfolioSkills.some((skill) => skill.startsWith(technology))));
 
 /** Cohesive golden-hour fantasy palette shared across materials and shaders. */
 export const KINGDOM_PALETTE = {
@@ -95,15 +104,20 @@ export const KINGDOM_CHAPTERS: readonly ChapterDefinition[] = [
     title: 'Isles of Knowledge',
     subtitle: 'Technical Craft & Architecture',
     description:
-      'Spanning modern frontend interfaces, cross-platform mobile apps, backend APIs, databases, and structured engineering practices.',
-    detailTags: ['TypeScript', 'React', 'Node.js', 'Flutter'],
-    range: [0.49, 0.62],
+      'A connected library of web systems, cross-platform applications, backend craft, and an observatory reserved for ongoing Python and AI/ML study.',
+    detailTags: [
+      ...knowledgeTechnologyTags.map((entry) => entry.label),
+      'Next.js (portfolio)',
+      'Python (learning)',
+      'AI/ML learning',
+    ],
+    range: [0.49, 0.59],
     focusProgress: 0.58,
     islandPosition: [-26, 20, -168],
     islandRadius: 22,
     islandDepth: 16,
     seed: 4073,
-    align: 'right',
+    align: 'left',
   },
   {
     index: 4,
@@ -174,9 +188,17 @@ export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
   // Chapter 03 — Citadel of Experience (sweeping panoramic reveal showing full 52m spire, viaduct & waterfall)
   { t: 0.34, position: [-14, 28.0, -56], lookAt: [26, 26, -112], fov: 46 },
   { t: 0.42, position: [-12, 34.0, -54], lookAt: [22, 26, -112], fov: 45 },
-  // Chapter 04 — Isles of Knowledge
-  { t: 0.5, position: [8, 34.0, -118], lookAt: [-26, 26, -168], fov: 46 },
-  { t: 0.58, position: [12, 36.5, -128], lookAt: [-26, 26, -168], fov: 45 },
+  // Chapter 04 — wide reveal, bridge approach, four study isles, and the dome.
+  { t: 0.49, position: [10, 34.0, -114], lookAt: [-26, 26, -168], fov: 46 },
+  { t: 0.51, position: [5, 32.0, -130], lookAt: [-26, 25, -168], fov: 46 },
+  { t: 0.53, position: [8, 29.0, -137], lookAt: [3, 24, -170], fov: 45 },
+  { t: 0.545, position: [0, 29.0, -128], lookAt: [-26, 24, -168], fov: 45 },
+  { t: 0.56, position: [-11, 30.0, -127], lookAt: [-15, 24, -196], fov: 45 },
+  { t: 0.575, position: [-12, 32.0, -126], lookAt: [-50, 24, -196], fov: 45 },
+  { t: 0.58, position: [-7, 36.0, -126], lookAt: [-40, 30, -175], fov: 45 },
+  { t: 0.61, position: [-13, 34.0, -147], lookAt: [-26, 27, -175], fov: 45 },
+  { t: 0.63, position: [-7, 33.0, -165], lookAt: [-4, 25, -198], fov: 45 },
+  { t: 0.65, position: [-5, 35.0, -180], lookAt: [20, 22, -218], fov: 45 },
   // Chapter 05 — Realm of Creations
   { t: 0.67, position: [-6, 35.0, -176], lookAt: [30, 22, -226], fov: 46 },
   { t: 0.75, position: [-8, 33.5, -182], lookAt: [30, 22, -226], fov: 45 },

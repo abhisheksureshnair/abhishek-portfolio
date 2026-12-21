@@ -202,39 +202,12 @@ export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ 
     }
   });
 
-  const [, , knowledge, creations, observatory, horizon] = KINGDOM_CHAPTERS.slice(1);
+  const [, , , creations, observatory, horizon] = KINGDOM_CHAPTERS.slice(1);
 
   return (
     <group name="kingdom-blockout-islands">
       {/* Chapter 02 — Island of Origins is rendered by OriginsAcademyIsland (Blender GLB) */}
       {/* Chapter 03 — Citadel of Experience is rendered by ExperienceCitadelIsland (Blender GLB) */}
-
-      {/* Chapter 04 — Isles of Knowledge (floating library rotunda + gilded rings) */}
-      <group position={[...knowledge.islandPosition]} name="chapter-04-knowledge">
-        <mesh geometry={chapterGeoms[2]} material={islandMat} receiveShadow />
-        {/* Satellite Library Isles */}
-        <mesh geometry={satelliteGeom} material={islandMat} position={[-18, 4.5, -8]} scale={0.78} />
-        <mesh geometry={satelliteGeom} material={islandMat} position={[17, -2.5, -10]} scale={0.72} />
-        {/* Central Library Rotunda */}
-        <mesh position={[0, 5.2, 0]} material={stoneMat} castShadow>
-          <cylinderGeometry args={[7.5, 8.2, 6.5, 16]} />
-        </mesh>
-        <mesh position={[0, 10.2, 0]} material={roofSageMat}>
-          <sphereGeometry args={[7.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-        </mesh>
-        <mesh position={[0, 15.2, 0]} material={goldMat}>
-          <coneGeometry args={[0.5, 3.2, 6]} />
-        </mesh>
-        {/* Slowly orbiting gilded knowledge rings */}
-        <group ref={libraryRingsRef} position={[0, 13.5, 0]}>
-          <mesh rotation={[Math.PI / 2.6, 0, 0]} material={goldMat}>
-            <torusGeometry args={[10.8, 0.22, 10, 48]} />
-          </mesh>
-          <mesh rotation={[Math.PI / 3.2, 0.9, 0]} material={goldMat}>
-            <torusGeometry args={[12.8, 0.14, 10, 48]} />
-          </mesh>
-        </group>
-      </group>
 
       {/* Chapter 05 — Realm of Creations (archipelago of artisan islands + bridges) */}
       <group position={[...creations.islandPosition]} name="chapter-05-creations">

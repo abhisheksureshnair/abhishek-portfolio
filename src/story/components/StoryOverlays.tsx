@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ChevronDown, Compass, FileText, Mail } from 'lucide-react';
-import { PERSONAL_INFO } from '@/data/portfolioData';
+import { INNSPARK_EMPLOYMENT, PERSONAL_INFO } from '@/data/portfolioData';
 import { KINGDOM_CHAPTERS } from '../config/kingdomConfig';
 import { storyStore } from '../state/storyStore';
 
@@ -34,6 +34,8 @@ export const StoryOverlays: React.FC<StoryOverlaysProps> = ({
   const alignClasses =
     !chapter || chapter.align === 'center'
       ? 'items-center text-center mx-auto max-w-2xl'
+      : chapter.id === 'knowledge'
+      ? 'items-start text-left mr-auto max-w-[22rem]'
       : chapter.align === 'right'
       ? 'items-end text-right ml-auto max-w-md'
       : 'items-start text-left mr-auto max-w-md';
@@ -115,15 +117,22 @@ export const StoryOverlays: React.FC<StoryOverlaysProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="rounded-2xl bg-[#131d2d]/45 border border-white/20 backdrop-blur-md px-6 py-5 shadow-[0_12px_40px_rgba(10,18,32,0.28)]">
+              <div className="w-full min-w-0 rounded-2xl bg-[#131d2d]/45 border border-white/20 backdrop-blur-md px-5 sm:px-6 py-5 shadow-[0_12px_40px_rgba(10,18,32,0.28)]">
                 <span className="block text-[10px] font-mono uppercase tracking-[0.3em] text-[#f3d28b] mb-2">
                   Chapter {chapter.code}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                   {chapter.title}
                 </h2>
-                <p className="text-xs font-mono uppercase tracking-[0.18em] text-[#dbe6f5] mt-1">
-                  {chapter.subtitle}
+                <p className="mt-1 max-w-full break-words [overflow-wrap:anywhere] text-[10px] sm:text-xs font-mono uppercase tracking-[0.08em] sm:tracking-[0.14em] leading-relaxed text-[#dbe6f5]">
+                  {chapter.id === 'experience' ? (
+                    <>
+                      <span className="block">{INNSPARK_EMPLOYMENT.company}</span>
+                      <span className="block">{` • ${INNSPARK_EMPLOYMENT.shortPeriod}`}</span>
+                    </>
+                  ) : (
+                    chapter.subtitle
+                  )}
                 </p>
                 <p className="text-sm leading-relaxed text-white/90 mt-3">{chapter.description}</p>
                 {chapter.detailTags && chapter.detailTags.length > 0 && (

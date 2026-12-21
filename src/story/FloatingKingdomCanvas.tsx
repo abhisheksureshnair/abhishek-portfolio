@@ -8,6 +8,7 @@ import { KingdomAtmosphere } from './environment/KingdomAtmosphere';
 import { GatewayHeroIsland } from './islands/GatewayHeroIsland';
 import { OriginsAcademyIsland } from './islands/OriginsAcademyIsland';
 import { ExperienceCitadelIsland } from './islands/ExperienceCitadelIsland';
+import { KnowledgeIsles } from './islands/KnowledgeIsles';
 import { KingdomBlockoutIslands } from './islands/KingdomBlockoutIslands';
 import { createKingdomTextureSet } from './materials/kingdomTextures';
 import { storyStore } from './state/storyStore';
@@ -76,6 +77,7 @@ const KingdomWorldContent: React.FC<{ quality: QualityTier }> = ({ quality }) =>
       <GatewayHeroIsland quality={quality} textures={textures} />
       <OriginsAcademyIsland />
       <ExperienceCitadelIsland />
+      <KnowledgeIsles />
       <KingdomBlockoutIslands quality={quality} textures={textures} />
     </>
   );
