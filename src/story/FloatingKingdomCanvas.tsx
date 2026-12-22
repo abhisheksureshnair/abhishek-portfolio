@@ -11,6 +11,7 @@ import { ExperienceCitadelIsland } from './islands/ExperienceCitadelIsland';
 import { KnowledgeIsles } from './islands/KnowledgeIsles';
 import { KingdomBlockoutIslands } from './islands/KingdomBlockoutIslands';
 import { createKingdomTextureSet } from './materials/kingdomTextures';
+import { createKingdomPbrSet } from './materials/kingdomPbrMaterials';
 import { storyStore } from './state/storyStore';
 import type { QualityTier } from './types/kingdom.types';
 
@@ -62,19 +63,21 @@ const SceneLifecycleProbe: React.FC = () => {
 
 const KingdomWorldContent: React.FC<{ quality: QualityTier }> = ({ quality }) => {
   const textures = useMemo(() => createKingdomTextureSet(), []);
+  const pbr = useMemo(() => createKingdomPbrSet(), []);
 
   useEffect(() => {
     return () => {
       textures.dispose();
+      pbr.dispose();
     };
-  }, [textures]);
+  }, [textures, pbr]);
 
   return (
     <>
       <SceneLifecycleProbe />
       <CinematicCameraRig />
       <KingdomAtmosphere quality={quality} />
-      <GatewayHeroIsland quality={quality} textures={textures} />
+      <GatewayHeroIsland quality={quality} textures={textures} pbr={pbr} />
       <OriginsAcademyIsland />
       <ExperienceCitadelIsland />
       <KnowledgeIsles />
@@ -90,7 +93,7 @@ export const FloatingKingdomCanvas: React.FC<FloatingKingdomCanvasProps> = ({ qu
   return (
     <Canvas
       style={{ width: '100%', height: '100%', display: 'block' }}
-      shadows={quality !== 'low' ? 'percentage' : false}
+      shadows={quality !== 'low'}
       dpr={dpr}
       camera={{ fov: 46, near: 0.4, far: 920, position: [0, 7.2, 58] }}
       gl={{

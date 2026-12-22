@@ -54,3 +54,10 @@ vercel_deployment_guide.md
 # Scratch / dev testing scripts
 /scratch/
 
+# Local browser QA recordings (do not push to git)
+/recording/
+
+# Large raw downloaded Blender assets & master .blend (>100MB GitHub limit)
+/tools/blender/assets/
+/tools/blender/scenes/
+

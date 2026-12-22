@@ -56,7 +56,7 @@ export const KINGDOM_CHAPTERS: readonly ChapterDefinition[] = [
     subtitle: 'Software Developer',
     description: 'Every great journey begins with a single idea.',
     detailTags: ['React', 'React Native', 'Flutter', 'Full Stack'],
-    range: [0.0, 0.082],
+    range: [0.0, 0.052],
     focusProgress: 0.0,
     islandPosition: [0, 0, 0],
     islandRadius: 30,
@@ -176,12 +176,12 @@ export const KINGDOM_CHAPTERS: readonly ChapterDefinition[] = [
  * Every landmark sits completely inside the frame with generous sky headroom.
  */
 export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
-  // Opening sequence: clouds -> wide hero reveal -> framed arch approach -> smooth fly-through
-  { t: 0.0, position: [0, 12.5, 66], lookAt: [0, 9.0, -2], fov: 46 },
-  { t: 0.03, position: [4.0, 12.8, 50], lookAt: [0, 9.2, -2], fov: 46 },
-  { t: 0.06, position: [9.5, 13.8, 38], lookAt: [0, 8.8, -2], fov: 46 },
-  { t: 0.09, position: [3.2, 10.6, 20], lookAt: [0, 9.5, -6], fov: 45 },
-  { t: 0.12, position: [0, 8.6, -2.5], lookAt: [-8, 10.5, -34], fov: 46 },
+  // Chapter 01 — Shot C (Arrival Courtyard) -> Shot D (Low-Angle Gateway) -> Shot E (Arch Passage) -> Shot F (Kingdom Reveal) -> Shot G (Viaduct Transition)
+  { t: 0.0, position: [0, 4.2, 29.5], lookAt: [0, 8.2, -3.0], fov: 45 },
+  { t: 0.035, position: [2.4, 5.4, 14.5], lookAt: [0, 9.6, -3.0], fov: 43 },
+  { t: 0.07, position: [0, 6.8, 1.5], lookAt: [0, 7.4, -18.0], fov: 46 },
+  { t: 0.105, position: [-5.5, 7.8, -19.0], lookAt: [-18, 7.2, -46.0], fov: 47 },
+  { t: 0.145, position: [-13.5, 11.5, -34.0], lookAt: [-36, 9.8, -58.0], fov: 46 },
   // Chapter 02 — Island of Origins (pulled slightly back & wider right so Kulam pond & Padippura breathe cleanly beside card)
   { t: 0.17, position: [-8, 18.0, -21], lookAt: [-39, 10.2, -58], fov: 46 },
   { t: 0.25, position: [-18, 23.0, -22], lookAt: [-42, 10.2, -58], fov: 45 },

@@ -11,12 +11,14 @@ import { storyStore } from '../state/storyStore';
 interface StoryOverlaysProps {
   activeChapter: number | null;
   sceneReady: boolean;
+  introComplete: boolean;
   onJumpToChapter: (progress: number) => void;
 }
 
 export const StoryOverlays: React.FC<StoryOverlaysProps> = ({
   activeChapter,
   sceneReady,
+  introComplete,
   onJumpToChapter,
 }) => {
   const chapter = activeChapter !== null ? (KINGDOM_CHAPTERS[activeChapter] ?? null) : null;
@@ -78,122 +80,153 @@ export const StoryOverlays: React.FC<StoryOverlaysProps> = ({
         </div>
       </header>
 
-      {/* Active Chapter Narrative Typography (fades out completely during cinematic gaps) */}
+      {/* Active Chapter Editorial Typography (no boxy cards; waits for intro reveal on Ch 01) */}
       <main
         className={`relative flex-1 flex px-6 sm:px-12 lg:px-16 ${
-          isOpening ? 'items-end pb-14 sm:pb-16' : 'items-center pb-12'
+          isOpening ? 'items-end pb-10 sm:pb-12' : 'items-center pb-12'
         }`}
       >
         <AnimatePresence mode="wait">
-          {chapter && (
-          <motion.section
-            key={chapter.id}
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -14 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className={`w-full flex flex-col gap-3 ${
-              isOpening ? 'items-start text-left mr-auto max-w-xl' : alignClasses
-            }`}
-          >
-            {isOpening ? (
-              <div className="flex flex-col items-start text-left gap-2 px-5 py-5 rounded-2xl bg-[#101a2a]/42 border border-white/15 backdrop-blur-md shadow-[0_14px_40px_rgba(10,18,32,0.34)]">
-                <span className="text-[10px] font-mono uppercase tracking-[0.34em] text-[#ffe9be]">
-                  Chapter 01 · The Awakening
-                </span>
-                <h1 className="text-3xl sm:text-5xl font-semibold tracking-[0.06em] text-white">
-                  {chapter.title}
-                </h1>
-                <p className="text-sm sm:text-base font-light tracking-[0.16em] uppercase text-[#fff3d6]">
-                  {chapter.subtitle}
-                </p>
-                {chapter.detailTags && (
-                  <p className="text-[11px] font-mono tracking-[0.14em] text-white/90">
-                    {chapter.detailTags.join(' • ')}
-                  </p>
-                )}
-                <p className="mt-1 max-w-md text-xs sm:text-sm italic font-light text-white/90">
-                  &ldquo;{chapter.description}&rdquo;
-                </p>
-              </div>
-            ) : (
-              <div className="w-full min-w-0 rounded-2xl bg-[#131d2d]/45 border border-white/20 backdrop-blur-md px-5 sm:px-6 py-5 shadow-[0_12px_40px_rgba(10,18,32,0.28)]">
-                <span className="block text-[10px] font-mono uppercase tracking-[0.3em] text-[#f3d28b] mb-2">
-                  Chapter {chapter.code}
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-                  {chapter.title}
-                </h2>
-                <p className="mt-1 max-w-full break-words [overflow-wrap:anywhere] text-[10px] sm:text-xs font-mono uppercase tracking-[0.08em] sm:tracking-[0.14em] leading-relaxed text-[#dbe6f5]">
-                  {chapter.id === 'experience' ? (
-                    <>
-                      <span className="block">{INNSPARK_EMPLOYMENT.company}</span>
-                      <span className="block">{` • ${INNSPARK_EMPLOYMENT.shortPeriod}`}</span>
-                    </>
-                  ) : (
-                    chapter.subtitle
-                  )}
-                </p>
-                <p className="text-sm leading-relaxed text-white/90 mt-3">{chapter.description}</p>
-                {chapter.detailTags && chapter.detailTags.length > 0 && (
-                  <div
-                    className={`flex flex-wrap gap-2 mt-4 ${
-                      chapter.align === 'center'
-                        ? 'justify-center'
-                        : chapter.align === 'right'
-                        ? 'justify-end'
-                        : 'justify-start'
-                    }`}
+          {chapter && (!isOpening || introComplete) && (
+            <motion.section
+              key={chapter.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -14 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className={`w-full flex flex-col gap-3 ${
+                isOpening ? 'items-start text-left mr-auto max-w-2xl' : alignClasses
+              }`}
+              style={{ textShadow: '0 2px 24px rgba(10, 16, 28, 0.68)' }}
+            >
+              {isOpening ? (
+                <div className="relative flex flex-col items-start text-left gap-2 py-2.5 px-4 -ml-4 rounded-2xl bg-gradient-to-r from-[#0d1422]/45 via-[#0d1422]/20 to-transparent">
+                  <motion.span
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.05 }}
+                    className="text-[11px] font-mono uppercase tracking-[0.38em] text-[#ffe8b8]"
                   >
-                    {chapter.detailTags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-1 rounded-full bg-white/12 border border-white/20 text-[10px] font-mono tracking-wider text-[#fff2d4]"
+                    Chapter 01 &middot; The Awakening
+                  </motion.span>
+                  <motion.h1
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="text-4xl sm:text-6xl font-semibold tracking-[0.06em] text-white leading-[1.04]"
+                  >
+                    {chapter.title}
+                  </motion.h1>
+                  <motion.p
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.55, delay: 0.28 }}
+                    className="text-sm sm:text-base font-light tracking-[0.22em] uppercase text-[#fff1d0]"
+                  >
+                    {chapter.subtitle}
+                  </motion.p>
+                  {chapter.detailTags && (
+                    <motion.p
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.5, delay: 0.38 }}
+                      className="text-[11px] font-mono tracking-[0.16em] text-white/90"
+                    >
+                      {chapter.detailTags.join(' \u2022 ')}
+                    </motion.p>
+                  )}
+                  <motion.p
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.55, delay: 0.48 }}
+                    className="mt-1 max-w-md text-xs sm:text-sm italic font-light text-white/90"
+                  >
+                    &ldquo;{chapter.description}&rdquo;
+                  </motion.p>
+                </div>
+              ) : (
+                <div className="relative w-full min-w-0 py-3">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.32em] text-[#f3d28b]">
+                      Chapter {chapter.code}
+                    </span>
+                    <span className="h-px w-8 bg-[#f3d28b]/60" />
+                  </div>
+                  <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+                    {chapter.title}
+                  </h2>
+                  <p className="mt-1.5 max-w-full break-words [overflow-wrap:anywhere] text-[11px] font-mono uppercase tracking-[0.12em] leading-relaxed text-[#e5eefb]">
+                    {chapter.id === 'experience' ? (
+                      <>
+                        <span className="block">{INNSPARK_EMPLOYMENT.company}</span>
+                        <span className="block">{` \u2022 ${INNSPARK_EMPLOYMENT.shortPeriod}`}</span>
+                      </>
+                    ) : (
+                      chapter.subtitle
+                    )}
+                  </p>
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-white/95 mt-3 max-w-md">
+                    {chapter.description}
+                  </p>
+                  {chapter.detailTags && chapter.detailTags.length > 0 && (
+                    <div
+                      className={`flex flex-wrap gap-2 mt-4 ${
+                        chapter.align === 'center'
+                          ? 'justify-center'
+                          : chapter.align === 'right'
+                          ? 'justify-end'
+                          : 'justify-start'
+                      }`}
+                    >
+                      {chapter.detailTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2.5 py-0.5 rounded-full bg-[#0e1726]/45 border border-white/25 backdrop-blur-sm text-[10px] font-mono tracking-wider text-[#fff2d4]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {chapter.id === 'horizon' && (
+                    <div className="pointer-events-auto flex flex-wrap justify-center gap-2.5 mt-5 pt-4 border-t border-white/20">
+                      <a
+                        href={`mailto:${PERSONAL_INFO.email}`}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#e5b55f] hover:bg-[#f3d28b] text-[#1a1610] text-xs font-mono font-bold uppercase tracking-wider transition-colors"
                       >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {chapter.id === 'horizon' && (
-                  <div className="pointer-events-auto flex flex-wrap justify-center gap-2.5 mt-5 pt-4 border-t border-white/15">
-                    <a
-                      href={`mailto:${PERSONAL_INFO.email}`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#e5b55f] hover:bg-[#f3d28b] text-[#1a1610] text-xs font-mono font-bold uppercase tracking-wider transition-colors"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      Email Me
-                    </a>
-                    <a
-                      href={PERSONAL_INFO.github}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
-                    >
-                      GitHub
-                    </a>
-                    <a
-                      href={PERSONAL_INFO.linkedin}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
-                    >
-                      LinkedIn
-                    </a>
-                    <a
-                      href={PERSONAL_INFO.resumePath}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#f3d28b]" />
-                      Resume
-                    </a>
-                  </div>
-                )}
-              </div>
-            )}
-          </motion.section>
+                        <Mail className="w-3.5 h-3.5" />
+                        Email Me
+                      </a>
+                      <a
+                        href={PERSONAL_INFO.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0e1726]/55 hover:bg-[#0e1726]/80 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
+                      >
+                        GitHub
+                      </a>
+                      <a
+                        href={PERSONAL_INFO.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0e1726]/55 hover:bg-[#0e1726]/80 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
+                      >
+                        LinkedIn
+                      </a>
+                      <a
+                        href={PERSONAL_INFO.resumePath}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0e1726]/55 hover:bg-[#0e1726]/80 border border-white/25 text-white text-xs font-mono uppercase tracking-wider transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#f3d28b]" />
+                        Resume
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+            </motion.section>
           )}
         </AnimatePresence>
 
@@ -233,21 +266,36 @@ export const StoryOverlays: React.FC<StoryOverlaysProps> = ({
         </nav>
       </main>
 
-      {/* Subtle Scroll Cue */}
+      {/* Subtle Scroll Cue or Skip Intro */}
       <footer className="flex items-center justify-center pb-6 sm:pb-8">
-        <AnimatePresence>
-          {isOpening && (
+        <AnimatePresence mode="wait">
+          {sceneReady && !introComplete && (
             <motion.button
+              key="skip-intro"
               type="button"
-              onClick={() => onJumpToChapter(0.12)}
+              onClick={() => storyStore.skipIntro()}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.4 }}
+              transition={{ duration: 0.35 }}
+              className="pointer-events-auto px-4 py-1.5 rounded-full bg-[#101828]/50 hover:bg-[#101828]/75 border border-white/25 backdrop-blur-md text-[10px] font-mono uppercase tracking-[0.24em] text-[#fff1d0] transition-colors"
+            >
+              Skip Intro
+            </motion.button>
+          )}
+          {isOpening && introComplete && (
+            <motion.button
+              key="scroll-cue"
+              type="button"
+              onClick={() => onJumpToChapter(0.07)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45 }}
               className="pointer-events-auto flex flex-col items-center gap-1 text-white/90 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f3d28b] rounded-lg px-3 py-1"
             >
               <span className="text-[10px] font-mono uppercase tracking-[0.28em] drop-shadow">
-                Scroll to Begin
+                Scroll to Enter Gateway
               </span>
               <ChevronDown className="w-4 h-4 text-[#f3d28b] animate-bounce" />
             </motion.button>

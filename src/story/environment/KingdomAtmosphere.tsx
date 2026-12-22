@@ -2,8 +2,9 @@
 
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import { KINGDOM_PALETTE, SUN_POSITION } from '../config/kingdomConfig';
+import { SUN_POSITION } from '../config/kingdomConfig';
 import { createSeededRng } from '../islands/proceduralNoise';
 import {
   createCloudSeaMaterial,
@@ -33,25 +34,37 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
   const bankVeilMatRef = useRef<THREE.ShaderMaterial>(bankVeilMat);
   const motesMatRef = useRef<THREE.ShaderMaterial>(motesMat);
 
-  // Soft painterly flanking cloud bank cards (replaces flat geometric puffs)
-  const cloudBanks = useMemo(() => {
+    // Multi-elevation flanking & high-altitude cloud banks
+  const { cloudBanks, highClouds } = useMemo(() => {
     const rng = createSeededRng(4207);
-    const count = quality === 'low' ? 18 : quality === 'medium' ? 28 : 38;
+    const count = quality === 'low' ? 18 : quality === 'medium' ? 30 : 42;
     const list: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
     for (let i = 0; i < count; i++) {
       const z = 72 - (i / count) * 560 + (rng() - 0.5) * 28;
       const side = i % 2 === 0 ? -1 : 1;
       const climb = z < -120 ? Math.min(1, (-120 - z) / 340) * 34 : 0;
       list.push({
-        x: side * (48 + rng() * 115),
+        x: side * (46 + rng() * 115),
         y: -18 + climb + (rng() - 0.35) * 28,
         z,
-        w: 75 + rng() * 75,
-        h: 34 + rng() * 28,
+        w: 80 + rng() * 75,
+        h: 36 + rng() * 28,
         ry: (rng() - 0.5) * 0.45,
       });
     }
-    return list;
+    const highCount = quality === 'low' ? 6 : 14;
+    const highList: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
+    for (let i = 0; i < highCount; i++) {
+      highList.push({
+        x: (rng() - 0.5) * 240,
+        y: 38 + rng() * 28,
+        z: 10 - (i / highCount) * 480,
+        w: 95 + rng() * 80,
+        h: 24 + rng() * 18,
+        ry: (rng() - 0.5) * 0.3,
+      });
+    }
+    return { cloudBanks: list, highClouds: highList };
   }, [quality]);
 
   // Sunlit golden dust motes floating along the opening & kingdom corridor
@@ -113,17 +126,19 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
     bankVeilMatRef.current.uniforms.uTime.value = t;
     motesMatRef.current.uniforms.uTime.value = t;
 
-    // Faster opening cloud-parting choreography [0.00 -> 0.045] so hero stone stays crisp
-    const p = storyStore.getProgress();
-    const part = Math.max(0, Math.min(1, p / 0.045));
+    // Opening mist-parting choreography driven by introProgress [0 -> 1] and scroll progress
+    const introP = storyStore.getIntroProgress();
+    const scrollP = storyStore.getProgress();
+    const part = Math.max(0, Math.min(1, Math.max(introP * 1.15, scrollP / 0.045)));
     const smoothPart = part * part * (3 - 2 * part);
-    openingVeilMatRef.current.uniforms.uOpacity.value = 0.56 * (1 - smoothPart);
+    openingVeilMatRef.current.uniforms.uOpacity.value = 0.78 * (1 - smoothPart);
     if (openingVeilRef.current) {
-      openingVeilRef.current.position.y = 6.6 + smoothPart * 2.4;
+      openingVeilRef.current.position.y = 7.4 + smoothPart * 3.5;
+      openingVeilRef.current.visible = smoothPart < 0.995;
       const children = openingVeilRef.current.children;
-      if (children[0]) children[0].position.x = -6.0 - smoothPart * 24;
-      if (children[1]) children[1].position.x = 6.0 + smoothPart * 24;
-      if (children[2]) children[2].position.y = -1.6 - smoothPart * 6.5;
+      if (children[0]) children[0].position.x = -5.0 - smoothPart * 28;
+      if (children[1]) children[1].position.x = 5.0 + smoothPart * 28;
+      if (children[2]) children[2].position.y = -1.2 - smoothPart * 8.0;
     }
   });
 
@@ -131,8 +146,17 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
 
   return (
     <group name="kingdom-atmosphere">
-      {/* Distance atmospheric fog blending distant spires softly into golden horizon */}
-      <fogExp2 attach="fog" args={[KINGDOM_PALETTE.fogColor, 0.0023]} />
+      {/* Distance atmospheric fog blending distant islands softly into golden-apricot horizon */}
+      <fogExp2 attach="fog" args={['#E2C9AE', 0.0028]} />
+
+      {/* Lightweight procedural golden-hour IBL Environment (zero HDRI stall/VRAM spike) */}
+      {quality !== 'low' && (
+        <Environment resolution={128} frames={1} environmentIntensity={0.65}>
+          <Lightformer form="circle" intensity={3.2} color="#FFF2CE" scale={18} position={[30, 18, -60]} />
+          <Lightformer form="rect" intensity={1.4} color="#5B8EC9" scale={[60, 30, 1]} position={[0, 40, 0]} rotation={[Math.PI / 2, 0, 0]} />
+          <Lightformer form="rect" intensity={1.1} color="#D6B78D" scale={[60, 60, 1]} position={[0, -30, 0]} rotation={[-Math.PI / 2, 0, 0]} />
+        </Environment>
+      )}
 
       {/* Seamless golden-hour sky dome with high-altitude cirrus clouds */}
       <mesh name="sky-dome" scale={780} renderOrder={-10} frustumCulled={false}>
@@ -144,19 +168,19 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
       <hemisphereLight args={['#9EC4EC', '#8B7456', 0.92]} />
       <directionalLight
         position={[SUN_POSITION[0], SUN_POSITION[1], SUN_POSITION[2]]}
-        intensity={3.25}
-        color="#FFD896"
+        intensity={3.1}
+        color="#FFE0A3"
         castShadow={quality !== 'low'}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
-        shadow-camera-near={80}
-        shadow-camera-far={440}
-        shadow-camera-left={-68}
-        shadow-camera-right={68}
-        shadow-camera-top={58}
-        shadow-camera-bottom={-58}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
+        shadow-camera-near={60}
+        shadow-camera-far={260}
+        shadow-camera-left={-44}
+        shadow-camera-right={44}
+        shadow-camera-top={38}
+        shadow-camera-bottom={-38}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.08}
       />
       {/* Cool azure opposite rim light to carve dramatic cliff undersides */}
       <directionalLight position={[-110, 38, 120]} intensity={0.85} color="#9AC2EE" />
@@ -172,10 +196,16 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         <primitive object={cloudSeaMat} attach="material" />
       </mesh>
 
-      {/* Soft painted flanking cloud banks for rich depth & golden-hour volume */}
+      {/* Soft painted flanking & high-altitude cloud banks for rich depth */}
       <group name="layered-cloud-banks">
         {cloudBanks.map((b, i) => (
           <mesh key={`cbank-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
+            <planeGeometry args={[b.w, b.h]} />
+            <primitive object={bankVeilMat} attach="material" />
+          </mesh>
+        ))}
+        {highClouds.map((b, i) => (
+          <mesh key={`chigh-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
             <planeGeometry args={[b.w, b.h]} />
             <primitive object={bankVeilMat} attach="material" />
           </mesh>

@@ -6,6 +6,7 @@ import Lenis from 'lenis';
 import { STORY_SCROLL_VH } from './config/kingdomConfig';
 import { storyStore } from './state/storyStore';
 import { StoryOverlays } from './components/StoryOverlays';
+import { StoryPerfHud } from './components/StoryPerfHud';
 import { StoryErrorBoundary, StoryStaticFallback } from './components/StoryErrorBoundary';
 import type { QualityTier } from './types/kingdom.types';
 
@@ -40,6 +41,7 @@ function detectInitialQuality(): QualityTier {
 export const FloatingKingdomClient: React.FC = () => {
   const [activeChapter, setActiveChapter] = useState<number | null>(0);
   const [sceneReady, setSceneReady] = useState(false);
+  const [introComplete, setIntroComplete] = useState(false);
   const [webglAvailable, setWebglAvailable] = useState(true);
   const [quality, setQuality] = useState<QualityTier>('high');
   const lenisRef = useRef<Lenis | null>(null);
@@ -64,9 +66,10 @@ export const FloatingKingdomClient: React.FC = () => {
     };
     window.addEventListener('resize', onResize, { passive: true });
 
-    // Discrete chapter & readiness subscriptions only (never per-frame React state)
+    // Discrete chapter, intro, & readiness subscriptions only (never per-frame React state)
     const unsubChapter = storyStore.subscribeChapter(setActiveChapter);
     const unsubReady = storyStore.subscribeReady(setSceneReady);
+    const unsubIntro = storyStore.subscribeIntroComplete(setIntroComplete);
 
     // Sync normalized scroll progress [0, 1]
     const updateScrollProgress = () => {
@@ -107,6 +110,7 @@ export const FloatingKingdomClient: React.FC = () => {
       window.removeEventListener('scroll', updateScrollProgress);
       unsubChapter();
       unsubReady();
+      unsubIntro();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       if (lenisRef.current) {
         lenisRef.current.destroy();
@@ -144,8 +148,12 @@ export const FloatingKingdomClient: React.FC = () => {
         <StoryOverlays
           activeChapter={activeChapter}
           sceneReady={sceneReady}
+          introComplete={introComplete}
           onJumpToChapter={handleJumpToChapter}
         />
+
+        {/* Development-Only Performance Telemetry HUD */}
+        <StoryPerfHud />
 
         {/* Scrollable Journey Track driving normalized progress [0, 1] */}
         <div

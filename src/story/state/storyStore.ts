@@ -3,20 +3,24 @@ import type { StoryPerformanceStats } from '../types/kingdom.types';
 
 type ChapterListener = (chapterIndex: number | null) => void;
 type ProgressListener = (progress: number) => void;
+type IntroListener = (complete: boolean) => void;
 
 /**
- * Lightweight ref-based pub/sub store for Floating Kingdom scroll progress.
+ * Lightweight ref-based pub/sub store for Floating Kingdom scroll & intro progress.
  * Keeps high-frequency scroll/camera updates out of React state so the UI
- * only re-renders on discrete chapter changes.
+ * only re-renders on discrete chapter or intro-completion changes.
  */
 class FloatingKingdomStore {
   private progress = 0;
+  private introProgress = 0; // 0 -> 1 during the 4.5s cinematic opening reveal
+  private introComplete = false;
   private activeChapterIndex: number | null = 0;
   private reducedMotion = false;
   private sceneReady = false;
   private chapterListeners = new Set<ChapterListener>();
   private progressListeners = new Set<ProgressListener>();
   private readyListeners = new Set<(ready: boolean) => void>();
+  private introListeners = new Set<IntroListener>();
   private perfStats: StoryPerformanceStats = {
     fps: 0,
     drawCalls: 0,
@@ -99,8 +103,40 @@ class FloatingKingdomStore {
     };
   }
 
+  public getIntroProgress(): number {
+    return this.introProgress;
+  }
+
+  public setIntroProgress(value: number): void {
+    const clamped = Math.max(0, Math.min(1, value));
+    this.introProgress = clamped;
+    if (clamped >= 1 && !this.introComplete) {
+      this.introComplete = true;
+      for (const listener of this.introListeners) {
+        listener(true);
+      }
+    }
+  }
+
+  public isIntroComplete(): boolean {
+    return this.introComplete;
+  }
+
+  public skipIntro(): void {
+    this.setIntroProgress(1);
+  }
+
+  public subscribeIntroComplete(listener: IntroListener): () => void {
+    this.introListeners.add(listener);
+    return () => {
+      this.introListeners.delete(listener);
+    };
+  }
+
   public reset(): void {
     this.progress = 0;
+    this.introProgress = 0;
+    this.introComplete = false;
     this.activeChapterIndex = 0;
     this.sceneReady = false;
   }

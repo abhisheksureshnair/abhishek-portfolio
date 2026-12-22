@@ -14,6 +14,43 @@ function smoothEase(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
+const INTRO_KEYFRAMES: readonly { t: number; pos: [number, number, number]; look: [number, number, number]; fov: number }[] = [
+  { t: 0.0, pos: [0, 26.0, 92.0], look: [0, 9.0, -8.0], fov: 50 },
+  { t: 0.42, pos: [-14.0, 14.0, 56.0], look: [2.0, 8.0, -4.0], fov: 47 },
+  { t: 0.78, pos: [4.5, 6.6, 36.0], look: [0, 8.4, -3.0], fov: 46 },
+  { t: 1.0, pos: [0, 4.2, 29.5], look: [0, 8.2, -3.0], fov: 45 },
+];
+
+function sampleIntro(
+  p: number,
+  outPos: THREE.Vector3,
+  outLook: THREE.Vector3
+): number {
+  const clamped = Math.max(0, Math.min(1, p));
+  for (let i = 0; i < INTRO_KEYFRAMES.length - 1; i++) {
+    const a = INTRO_KEYFRAMES[i];
+    const b = INTRO_KEYFRAMES[i + 1];
+    if (clamped >= a.t && clamped <= b.t) {
+      const local = smoothEase((clamped - a.t) / Math.max(0.0001, b.t - a.t));
+      outPos.set(
+        a.pos[0] + (b.pos[0] - a.pos[0]) * local,
+        a.pos[1] + (b.pos[1] - a.pos[1]) * local,
+        a.pos[2] + (b.pos[2] - a.pos[2]) * local
+      );
+      outLook.set(
+        a.look[0] + (b.look[0] - a.look[0]) * local,
+        a.look[1] + (b.look[1] - a.look[1]) * local,
+        a.look[2] + (b.look[2] - a.look[2]) * local
+      );
+      return a.fov + (b.fov - a.fov) * local;
+    }
+  }
+  const last = INTRO_KEYFRAMES[INTRO_KEYFRAMES.length - 1];
+  outPos.set(...last.pos);
+  outLook.set(...last.look);
+  return last.fov;
+}
+
 /**
  * Builds an arc-length lookup per keyframe interval, preserving each authored
  * keyframe position while avoiding spline-speed changes within that interval.
@@ -114,6 +151,9 @@ export const CinematicCameraRig: React.FC = () => {
   const targetPos = useRef(new THREE.Vector3());
   const targetLook = useRef(new THREE.Vector3());
   const driftOffset = useRef(new THREE.Vector3());
+  const lookMat = useRef(new THREE.Matrix4());
+  const targetQuat = useRef(new THREE.Quaternion());
+  const upVec = useRef(new THREE.Vector3(0, 1, 0));
   const elapsedRef = useRef(0);
   const initializedRef = useRef(false);
 
@@ -154,12 +194,27 @@ export const CinematicCameraRig: React.FC = () => {
     const reducedMotion = storyStore.getReducedMotion();
     const rawTarget = storyStore.getProgress();
 
+    // Advance or skip the 4.2s cinematic opening sequence
+    if (reducedMotion || rawTarget > 0.004) {
+      if (!storyStore.isIntroComplete()) storyStore.skipIntro();
+    } else if (storyStore.isSceneReady() && !storyStore.isIntroComplete()) {
+      storyStore.setIntroProgress(storyStore.getIntroProgress() + dt / 4.2);
+    }
+
+    const introPlaying = !storyStore.isIntroComplete() && !reducedMotion && rawTarget <= 0.004;
+
     if (!initializedRef.current) {
       initializedRef.current = true;
       smoothedProgress.current = rawTarget;
-      const u0 = Math.max(0, Math.min(1, mapProgressToCurveU(rawTarget)));
-      curves.positionCurve.getPoint(u0, currentPos.current);
-      curves.lookCurve.getPoint(u0, currentLook.current);
+      let initFov = 45;
+      if (introPlaying) {
+        initFov = sampleIntro(storyStore.getIntroProgress(), currentPos.current, currentLook.current);
+      } else {
+        const u0 = Math.max(0, Math.min(1, mapProgressToCurveU(rawTarget)));
+        curves.positionCurve.getPoint(u0, currentPos.current);
+        curves.lookCurve.getPoint(u0, currentLook.current);
+        initFov = sampleFov(rawTarget);
+      }
       if (
         Number.isFinite(currentPos.current.x) &&
         Number.isFinite(currentPos.current.y) &&
@@ -169,23 +224,30 @@ export const CinematicCameraRig: React.FC = () => {
         Number.isFinite(currentLook.current.z)
       ) {
         camera.position.copy(currentPos.current);
-        camera.lookAt(currentLook.current);
+        lookMat.current.lookAt(currentPos.current, currentLook.current, upVec.current);
+        camera.quaternion.setFromRotationMatrix(lookMat.current);
         if (camera instanceof THREE.PerspectiveCamera) {
-          camera.fov = sampleFov(rawTarget);
+          camera.fov = initFov;
           camera.updateProjectionMatrix();
         }
       }
       return;
     }
 
-    // Frame-rate-independent exponential smoothing (camera-systems skill pattern)
-    const progressRate = reducedMotion ? 18 : 4.2;
-    const tProgress = 1 - Math.exp(-progressRate * dt);
-    smoothedProgress.current += (rawTarget - smoothedProgress.current) * tProgress;
+    let targetFov = 45;
+    if (introPlaying) {
+      targetFov = sampleIntro(storyStore.getIntroProgress(), targetPos.current, targetLook.current);
+    } else {
+      // Frame-rate-independent exponential smoothing (camera-systems skill pattern)
+      const progressRate = reducedMotion ? 18 : 4.2;
+      const tProgress = 1 - Math.exp(-progressRate * dt);
+      smoothedProgress.current += (rawTarget - smoothedProgress.current) * tProgress;
 
-    const u = Math.max(0, Math.min(1, mapProgressToCurveU(smoothedProgress.current)));
-    curves.positionCurve.getPoint(u, targetPos.current);
-    curves.lookCurve.getPoint(u, targetLook.current);
+      const u = Math.max(0, Math.min(1, mapProgressToCurveU(smoothedProgress.current)));
+      curves.positionCurve.getPoint(u, targetPos.current);
+      curves.lookCurve.getPoint(u, targetLook.current);
+      targetFov = sampleFov(smoothedProgress.current);
+    }
 
     if (
       !Number.isFinite(targetPos.current.x) ||
@@ -198,28 +260,29 @@ export const CinematicCameraRig: React.FC = () => {
       return;
     }
 
-    // Subtle filmic breathing drift (disabled in reduced-motion mode)
-    if (!reducedMotion) {
+    // Subtle filmic breathing drift (disabled during intro & reduced-motion mode)
+    if (!reducedMotion && !introPlaying) {
       elapsedRef.current += dt;
       const e = elapsedRef.current;
       driftOffset.current.set(
-        Math.sin(e * 0.34) * 0.22,
-        Math.cos(e * 0.26) * 0.16,
-        Math.sin(e * 0.21) * 0.1
+        Math.sin(e * 0.34) * 0.18,
+        Math.cos(e * 0.26) * 0.14,
+        Math.sin(e * 0.21) * 0.08
       );
       targetPos.current.add(driftOffset.current);
     }
 
-    const spatialRate = reducedMotion ? 20 : 5.5;
+    const spatialRate = reducedMotion ? 20 : introPlaying ? 6.5 : 5.5;
     const tSpatial = 1 - Math.exp(-spatialRate * dt);
     currentPos.current.lerp(targetPos.current, tSpatial);
     currentLook.current.lerp(targetLook.current, tSpatial);
 
     camera.position.copy(currentPos.current);
-    camera.lookAt(currentLook.current);
+    lookMat.current.lookAt(currentPos.current, currentLook.current, upVec.current);
+    targetQuat.current.setFromRotationMatrix(lookMat.current);
+    camera.quaternion.slerp(targetQuat.current, tSpatial);
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      const targetFov = sampleFov(smoothedProgress.current);
       const nextFov = camera.fov + (targetFov - camera.fov) * tSpatial;
       if (Math.abs(nextFov - camera.fov) > 0.01) {
         camera.fov = nextFov;
