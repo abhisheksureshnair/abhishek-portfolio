@@ -3,11 +3,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { KINGDOM_PALETTE } from '../config/kingdomConfig';
+import { KINGDOM_PALETTE, USE_COURTYARD_V2, USE_GATEWAY_V2, USE_HERO_ISLAND_V2 } from '../config/kingdomConfig';
 import { createCloudVeilMaterial, createWaterfallMaterial } from '../shaders/kingdomShaders';
 import type { ProceduralTextureSet } from '../materials/kingdomTextures';
 import { applyKingdomPbrToScene, type KingdomPbrSet } from '../materials/kingdomPbrMaterials';
 import { useStoryGlb } from './useStoryGlb';
+import { Chapter01Props } from './Chapter01Props';
 import { HeroFlora } from './HeroFlora';
 import { TravellerRig } from '../components/TravellerRig';
 import { storyStore } from '../state/storyStore';
@@ -26,10 +27,38 @@ interface GatewayHeroIslandProps {
  * stone viaduct bridge toward Chapter 02, and GPU-animated flora.
  */
 export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, textures, pbr }) => {
-  const islandScene = useStoryGlb('/story/models/hero-floating-island.glb', true, true);
-  const gatewayScene = useStoryGlb('/story/models/gateway-of-awakening.glb', true, true);
+  const search = typeof window !== 'undefined' ? window.location.search : '';
+  const gatewayModelUrl = search.includes('gateway=v1')
+    ? '/story/models/gateway-of-awakening.glb'
+    : USE_GATEWAY_V2
+      ? '/story/models/gateway-of-awakening-v2.glb'
+      : '/story/models/gateway-of-awakening.glb';
+  const useCourtyardV2 = !search.includes('courtyard=v1') && USE_COURTYARD_V2;
+  const heroIslandUrl = search.includes('island=v2')
+    ? '/story/models/hero-floating-island-v2.glb'
+    : search.includes('island=v1')
+      ? '/story/models/hero-floating-island.glb'
+      : USE_HERO_ISLAND_V2
+        ? '/story/models/hero-floating-island-v2.glb'
+        : '/story/models/hero-floating-island.glb';
+  const hideProps = search.includes('noprops=1');
+  const hideFlora = search.includes('noflora=1');
+  const hideTraveller = search.includes('notraveller=1');
+
+  const islandScene = useStoryGlb(heroIslandUrl, false, true);
+  const gatewayScene = useStoryGlb(gatewayModelUrl, true, true);
+  const courtyardScene = useStoryGlb('/story/models/chapter01-courtyard-v2.glb', true, true);
   const viaductScene = useStoryGlb('/story/models/viaduct-bridge.glb', true, true);
-  const propsScene = useStoryGlb('/story/models/chapter01-props.glb', true, true);
+
+  const criticalArchitectureReady = Boolean(
+    islandScene && gatewayScene && viaductScene && (!useCourtyardV2 || courtyardScene)
+  );
+
+  useEffect(() => {
+    if (criticalArchitectureReady) {
+      storyStore.setSceneReady(true);
+    }
+  }, [criticalArchitectureReady]);
 
   useEffect(() => {
     if (islandScene) applyKingdomPbrToScene(islandScene, pbr);
@@ -38,6 +67,10 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
   useEffect(() => {
     if (gatewayScene) applyKingdomPbrToScene(gatewayScene, pbr);
   }, [gatewayScene, pbr]);
+
+  useEffect(() => {
+    if (courtyardScene) applyKingdomPbrToScene(courtyardScene, pbr);
+  }, [courtyardScene, pbr]);
 
   useEffect(() => {
     if (viaductScene) applyKingdomPbrToScene(viaductScene, pbr);
@@ -189,11 +222,16 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
         <primitive object={gatewayScene} position={[0, 2.35, -3.0]} />
       )}
 
-      {/* Downloaded CC0 Poly Haven Courtyard Props (ferns, flowers, boulders, lanterns) */}
-      {propsScene && <primitive object={propsScene} position={[0, 0, 0]} />}
+      {/* Phase 3.6 Realistic Sandstone Courtyard & Balustrades (aligned to gateway & traveller) */}
+      {useCourtyardV2 && courtyardScene && (
+        <primitive object={courtyardScene} position={[0, 2.35, -3.0]} />
+      )}
 
-      {/* Animated Fantasy Traveller Prototype (synchronized to authoritative timeline) */}
-      <TravellerRig />
+      {/* Downloaded CC0 Poly Haven Courtyard Props with InstancedMesh LOD & culling */}
+      {criticalArchitectureReady && !hideProps && <Chapter01Props quality={quality} />}
+
+      {/* Animated Fantasy Traveller Prototype (gated until supporting architecture is ready) */}
+      {criticalArchitectureReady && !hideTraveller && <TravellerRig />}
 
       {/* Warm flickering staircase lantern lights */}
       {quality !== 'low' && (
@@ -203,8 +241,9 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
         </>
       )}
 
-      {/* Subtle animated elements paired with the Blender Gateway */}
-      <group position={[0, 2.35, -3.0]} name="gateway-dynamic-accents">
+      {/* Subtle animated elements paired with the Blender Gateway (gated on architecture load) */}
+      {criticalArchitectureReady && (
+        <group position={[0, 2.35, -3.0]} name="gateway-dynamic-accents">
         {/* Rotating celestial bronze-gold finial crest */}
         <group ref={crestRef} position={[0, 19.8, 0]}>
           <mesh material={goldMat} castShadow>
@@ -229,7 +268,8 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
             </mesh>
           </group>
         ))}
-      </group>
+        </group>
+      )}
 
       {/* Blender Arched Stone Viaduct Bridge leading northward toward Island of Origins */}
       {viaductScene ? (
@@ -242,8 +282,10 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
         </group>
       )}
 
-      {/* Curved Multi-Layered Cascading Waterfalls spilling from the carved cliff gorge */}
-      <group position={[27.5, 1.2, 11.0]} rotation={[0, 0.52, 0]} name="hero-waterfall-primary">
+      {/* Curved Multi-Layered Cascading Waterfalls (gated on island load) */}
+      {criticalArchitectureReady && (
+        <>
+          <group position={[27.5, 1.2, 11.0]} rotation={[0, 0.52, 0]} name="hero-waterfall-primary">
         <mesh position={[0, 0.2, -1.8]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[4.2, 22]} />
           <meshStandardMaterial color="#7BCDE0" roughness={0.12} metalness={0.22} />
@@ -252,9 +294,11 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
           <primitive object={waterfallMat} attach="material" />
         </mesh>
         {/* Secondary spray curtain slightly offset for volumetric parallax */}
-        <mesh position={[0.4, -19.8, 1.1]} scale={[1.12, 1.0, 1.08]} geometry={waterfallArcGeom}>
-          <primitive object={waterfallMat} attach="material" />
-        </mesh>
+        {quality !== 'low' && (
+          <mesh position={[0.4, -19.8, 1.1]} scale={[1.12, 1.0, 1.08]} geometry={waterfallArcGeom}>
+            <primitive object={waterfallMat} attach="material" />
+          </mesh>
+        )}
         <mesh position={[0, -35.0, 3.2]}>
           <planeGeometry args={[28, 18]} />
           <primitive object={mistMat} attach="material" />
@@ -278,9 +322,11 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
           <primitive object={mistMat} attach="material" />
         </mesh>
       </group>
+        </>
+      )}
 
       {/* Instanced Blender-sculpted cypress & broadleaf trees + wildflowers */}
-      <HeroFlora quality={quality} />
+      {criticalArchitectureReady && !hideFlora && <HeroFlora quality={quality} />}
     </group>
   );
 };

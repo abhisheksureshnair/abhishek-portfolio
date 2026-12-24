@@ -1,6 +1,15 @@
 import { SKILL_CATEGORIES, PERSONAL_INFO, INNSPARK_EMPLOYMENT } from '@/data/portfolioData';
 import type { CameraKeyframe, ChapterDefinition } from '../types/kingdom.types';
 
+/** Reversible feature flag for Phase 3.5.1 Gateway of Awakening v2. */
+export const USE_GATEWAY_V2 = true;
+
+/** Reversible feature flag for Phase 3.6 Realistic Courtyard v2. */
+export const USE_COURTYARD_V2 = true;
+
+/** Reversible feature flag for Phase 3.7 Floating Island Terrain v2 (off by default until approved). */
+export const USE_HERO_ISLAND_V2 = false;
+
 const portfolioSkills = SKILL_CATEGORIES.flatMap((category) => category.skills).map((skill) => skill.toLowerCase());
 const knowledgeTechnologyTags = [
   { label: 'React.js', matches: ['react.js', 'react'] },
@@ -177,8 +186,8 @@ export const KINGDOM_CHAPTERS: readonly ChapterDefinition[] = [
  */
 export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
   // Chapter 01 — Shot C (Arrival Courtyard) -> Shot D (Low-Angle Gateway) -> Shot E (Arch Passage) -> Shot F (Kingdom Reveal) -> Shot G (Viaduct Transition)
-  { t: 0.0, position: [0, 4.2, 29.5], lookAt: [0, 8.2, -3.0], fov: 45 },
-  { t: 0.035, position: [2.4, 5.4, 14.5], lookAt: [0, 9.6, -3.0], fov: 43 },
+  { t: 0.0, position: [-4.5, 5.4, 39.0], lookAt: [-2.0, 9.7, -3.0], fov: 45 },
+  { t: 0.035, position: [1.7, 5.4, 18.0], lookAt: [0, 9.6, -3.0], fov: 43 },
   { t: 0.07, position: [0, 6.8, 1.5], lookAt: [0, 7.4, -18.0], fov: 46 },
   { t: 0.105, position: [-5.5, 7.8, -19.0], lookAt: [-18, 7.2, -46.0], fov: 47 },
   { t: 0.145, position: [-13.5, 11.5, -34.0], lookAt: [-36, 9.8, -58.0], fov: 46 },

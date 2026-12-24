@@ -57,10 +57,95 @@ export function createKingdomPbrSet(): KingdomPbrSet {
 }
 
 /**
+ * Some optimized Story GLBs intentionally export POSITION/NORMAL only. A
+ * tangent-space normal map without TEXCOORD_0 is not useful. Generate a
+ * metre-scaled box projection on the imported geometry once (no new faces,
+ * no per-frame work). Use the transformed positions: meshopt-quantized
+ * accessors are normalized and the GLB node carries the actual scale.
+ *
+ * For the next Blender export, bake authored UV islands for curved stone and
+ * preserve TEXCOORD_0; this fallback is best suited to architectural faces.
+ */
+function ensureMetricUv(mesh: THREE.Mesh): boolean {
+  const geometry = mesh.geometry;
+  if (geometry.getAttribute('uv')) return true;
+  const positions = geometry.getAttribute('position');
+  const normals = geometry.getAttribute('normal');
+  if (!positions || !normals || positions.count !== normals.count) return false;
+
+  const uv = new Float32Array(positions.count * 2);
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  const metresPerTile = 2.8;
+
+  for (let i = 0; i < positions.count; i++) {
+    point.set(positions.getX(i), positions.getY(i), positions.getZ(i)).applyMatrix4(mesh.matrixWorld);
+    normal.set(normals.getX(i), normals.getY(i), normals.getZ(i)).applyNormalMatrix(normalMatrix);
+    const ax = Math.abs(normal.x);
+    const ay = Math.abs(normal.y);
+    const az = Math.abs(normal.z);
+
+    // Orient each face consistently instead of stretching one planar
+    // projection around all sides of the gateway.
+    let u: number;
+    let v: number;
+    if (ay >= ax && ay >= az) {
+      u = point.x;
+      v = normal.y >= 0 ? -point.z : point.z;
+    } else if (ax >= az) {
+      u = normal.x >= 0 ? -point.z : point.z;
+      v = point.y;
+    } else {
+      u = normal.z >= 0 ? point.x : -point.x;
+      v = point.y;
+    }
+    uv[i * 2] = u / metresPerTile;
+    uv[i * 2 + 1] = v / metresPerTile;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return true;
+}
+
+/**
+ * Keep the hand-authored warm limestone palette instead of multiplying it
+ * by a full-strength dark photographic scan. This gives readable stone
+ * courses and mineral variation, while leaving the cinematic color grade
+ * clean. The existing tangent-space normal map adds surface relief.
+ */
+function calibrateStone(
+  material: THREE.MeshStandardMaterial,
+  maps: PolyHavenPbrMaps,
+  amplitude: number,
+  relief: number,
+  hasUv: boolean,
+): void {
+  if (!hasUv) return;
+  material.map = maps.diffuse;
+  material.normalMap = maps.normal;
+  material.normalScale.set(relief, relief);
+  material.roughness = 0.88;
+  material.metalness = 0;
+  material.envMapIntensity = 0.65;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#ifdef USE_MAP
+        vec4 kingdomSurface = texture2D(map, vMapUv);
+        diffuseColor.rgb *= mix(vec3(1.0), kingdomSurface.rgb, ${amplitude.toFixed(3)});
+        diffuseColor.a *= kingdomSurface.a;
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => `kingdom-stone-${amplitude.toFixed(3)}`;
+}
+
+/**
  * Enhances Blender-exported materials on a GLB scene with real Poly Haven PBR
- * diffuse, normal, and roughness maps + golden-hour material calibration.
+ * subtle diffuse/normal detail, physical roughness, and golden-hour calibration.
  */
 export function applyKingdomPbrToScene(root: THREE.Object3D, pbr: KingdomPbrSet): void {
+  root.updateWorldMatrix(true, true);
   root.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
     const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -69,51 +154,35 @@ export function applyKingdomPbrToScene(root: THREE.Object3D, pbr: KingdomPbrSet)
       if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
       const name = mat.name || '';
 
-      // Cohesive stylized-fantasy calibration: subtle normal micro-grain (no harsh noisy diffuse!)
+      // Only supply image maps when sampling coordinates are available.
+      const texturedStone = /Limestone|Sandstone|Walkway|Cliff|Grass/.test(name);
+      const hasUv = texturedStone && ensureMetricUv(child);
       if (name.includes('LimestoneWarm')) {
-        mat.normalMap = pbr.sandstone.normal;
-        mat.normalScale.set(0.18, 0.18);
         mat.color.set('#E2D0B4');
-        mat.roughness = 0.80;
-        mat.envMapIntensity = 0.85;
+        calibrateStone(mat, pbr.sandstone, 0.30, 0.33, hasUv);
       } else if (name.includes('Limestone')) {
-        mat.normalMap = pbr.sandstone.normal;
-        mat.normalScale.set(0.15, 0.15);
         mat.color.set('#EFE4D0');
-        mat.roughness = 0.76;
-        mat.envMapIntensity = 0.90;
+        calibrateStone(mat, pbr.sandstone, 0.25, 0.28, hasUv);
       } else if (name.includes('Sandstone')) {
-        mat.normalMap = pbr.sandstone.normal;
-        mat.normalScale.set(0.20, 0.20);
         mat.color.set('#D2B48C');
-        mat.roughness = 0.82;
-        mat.envMapIntensity = 0.82;
+        calibrateStone(mat, pbr.sandstone, 0.35, 0.38, hasUv);
       } else if (name.includes('Walkway')) {
-        mat.normalMap = pbr.walkway.normal;
-        mat.normalScale.set(0.22, 0.22);
         mat.color.set('#DCD0BC');
-        mat.roughness = 0.82;
-        mat.envMapIntensity = 0.82;
+        calibrateStone(mat, pbr.walkway, 0.28, 0.34, hasUv);
       } else if (name.includes('CliffDark')) {
-        mat.normalMap = pbr.cliff.normal;
-        mat.normalScale.set(0.26, 0.26);
         mat.color.set('#7A7066');
-        mat.roughness = 0.92;
-        mat.envMapIntensity = 0.68;
+        calibrateStone(mat, pbr.cliff, 0.24, 0.32, hasUv);
       } else if (name.includes('Cliff')) {
-        mat.normalMap = pbr.cliff.normal;
-        mat.normalScale.set(0.24, 0.24);
         mat.color.set('#9A8E80');
-        mat.roughness = 0.90;
-        mat.envMapIntensity = 0.72;
+        calibrateStone(mat, pbr.cliff, 0.20, 0.29, hasUv);
       } else if (name.includes('Grass')) {
-        mat.normalMap = pbr.grass.normal;
-        mat.normalScale.set(0.16, 0.16);
         mat.color.set('#7E9960');
+        calibrateStone(mat, pbr.grass, 0.26, 0.22, hasUv);
         mat.roughness = 0.88;
         mat.envMapIntensity = 0.75;
       } else if (name.includes('Moss')) {
         mat.color.set('#5C7A4A');
+        calibrateStone(mat, pbr.grass, 0.24, 0.22, hasUv);
         mat.roughness = 0.88;
         mat.envMapIntensity = 0.78;
       } else if (name.includes('Verdigris')) {

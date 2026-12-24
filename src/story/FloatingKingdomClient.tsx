@@ -33,8 +33,9 @@ function detectInitialQuality(): QualityTier {
   const width = window.innerWidth;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency ?? 4;
-  if (width < 640 || (isTouch && cores <= 4)) return 'low';
-  if (width < 1024 || isTouch) return 'medium';
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  if (width < 640 || (isTouch && (cores <= 4 || memory <= 4))) return 'low';
+  if (width < 1024 || isTouch || memory <= 4) return 'medium';
   return 'high';
 }
 
@@ -48,6 +49,12 @@ export const FloatingKingdomClient: React.FC = () => {
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo(0, 0);
+    storyStore.reset();
+
     const syncEnvironment = () => {
       setWebglAvailable(detectWebGLSupport());
       setQuality(detectInitialQuality());
@@ -87,6 +94,7 @@ export const FloatingKingdomClient: React.FC = () => {
         wheelMultiplier: 0.9,
         touchMultiplier: 1.4,
       });
+      lenis.scrollTo(0, { immediate: true });
       lenisRef.current = lenis;
       lenis.on('scroll', () => {
         updateScrollProgress();
@@ -101,7 +109,7 @@ export const FloatingKingdomClient: React.FC = () => {
       window.addEventListener('scroll', updateScrollProgress, { passive: true });
     }
 
-    updateScrollProgress();
+    storyStore.setProgress(0);
 
     return () => {
       window.clearTimeout(initTimer);

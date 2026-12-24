@@ -41,7 +41,7 @@ export function createSkyDomeMaterial(): THREE.ShaderMaterial {
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);
       }
 
       float noise(vec2 p) {
@@ -84,7 +84,7 @@ export function createSkyDomeMaterial(): THREE.ShaderMaterial {
 
         // Soft drifting high-altitude golden cirrus clouds
         if (dir.y > 0.02) {
-          vec2 skyUv = dir.xz / (dir.y + 0.22);
+          vec2 skyUv = dir.xz / max(0.24, dir.y + 0.22);
           float cirrus = fbm(skyUv * 1.45 + vec2(uTime * 0.008, -uTime * 0.004));
           float cloudMask = smoothstep(0.46, 0.82, cirrus) * smoothstep(0.02, 0.18, dir.y) * (1.0 - smoothstep(0.68, 0.98, dir.y));
           vec3 cloudCol = mix(vec3(0.96, 0.92, 0.88), vec3(1.0, 0.84, 0.58), pow(sunDot, 2.5));
@@ -146,7 +146,7 @@ export function createCloudSeaMaterial(): THREE.ShaderMaterial {
       uniform vec3 uTroughColor;
 
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);
       }
 
       float noise(vec2 p) {
@@ -226,7 +226,7 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
       uniform vec3 uFoamColor;
 
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);
       }
 
       float noise(vec2 p) {

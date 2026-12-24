@@ -27,6 +27,9 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
   const bankVeilMat = useMemo(() => createCloudVeilMaterial(0.46), []);
   const motesMat = useMemo(() => createGoldenMotesMaterial(), []);
 
+  const fogRef = useRef<THREE.FogExp2>(null);
+  const fillRef = useRef<THREE.HemisphereLight>(null);
+  const rimRef = useRef<THREE.DirectionalLight>(null);
   const skyMatRef = useRef<THREE.ShaderMaterial>(skyMaterial);
   const cloudSeaMatRef = useRef<THREE.ShaderMaterial>(cloudSeaMat);
   const openingVeilRef = useRef<THREE.Group>(null);
@@ -129,6 +132,18 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
     // Opening mist-parting choreography driven by introProgress [0 -> 1] and scroll progress
     const introP = storyStore.getIntroProgress();
     const scrollP = storyStore.getProgress();
+    // Stronger atmospheric perspective while the near courtyard and distant
+    // kingdoms share the frame; fade to the original density for Chapter 02.
+    const chapterTransition = THREE.MathUtils.smoothstep(scrollP, 0.10, 0.17);
+    if (fogRef.current) {
+      fogRef.current.density = THREE.MathUtils.lerp(0.0055, 0.0028, chapterTransition);
+    }
+    if (fillRef.current) {
+      fillRef.current.intensity = THREE.MathUtils.lerp(0.63, 0.92, chapterTransition);
+    }
+    if (rimRef.current) {
+      rimRef.current.intensity = THREE.MathUtils.lerp(0.60, 0.85, chapterTransition);
+    }
     const part = Math.max(0, Math.min(1, Math.max(introP * 1.15, scrollP / 0.045)));
     const smoothPart = part * part * (3 - 2 * part);
     openingVeilMatRef.current.uniforms.uOpacity.value = 0.78 * (1 - smoothPart);
@@ -147,7 +162,7 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
   return (
     <group name="kingdom-atmosphere">
       {/* Distance atmospheric fog blending distant islands softly into golden-apricot horizon */}
-      <fogExp2 attach="fog" args={['#E2C9AE', 0.0028]} />
+      <fogExp2 ref={fogRef} attach="fog" args={['#E2C9AE', 0.0055]} />
 
       {/* Lightweight procedural golden-hour IBL Environment (zero HDRI stall/VRAM spike) */}
       {quality !== 'low' && (
@@ -164,8 +179,8 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         <primitive object={skyMaterial} attach="material" />
       </mesh>
 
-      {/* Primary lighting rig: warm golden directional key + balanced hemisphere fill */}
-      <hemisphereLight args={['#9EC4EC', '#8B7456', 0.92]} />
+      {/* Warm directional key + cool fill. Sun distance is ~277m: shadow far must cover the gateway. */}
+      <hemisphereLight ref={fillRef} args={['#9EC4EC', '#8B7456', 0.63]} />
       <directionalLight
         position={[SUN_POSITION[0], SUN_POSITION[1], SUN_POSITION[2]]}
         intensity={3.1}
@@ -173,17 +188,18 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         castShadow={quality !== 'low'}
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
-        shadow-camera-near={60}
-        shadow-camera-far={260}
-        shadow-camera-left={-44}
-        shadow-camera-right={44}
-        shadow-camera-top={38}
-        shadow-camera-bottom={-38}
-        shadow-bias={-0.0008}
-        shadow-normalBias={0.08}
+        shadow-camera-near={135}
+        shadow-camera-far={365}
+        shadow-camera-left={-32}
+        shadow-camera-right={32}
+        shadow-camera-top={28}
+        shadow-camera-bottom={-28}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.045}
+        shadow-radius={2.5}
       />
       {/* Cool azure opposite rim light to carve dramatic cliff undersides */}
-      <directionalLight position={[-110, 38, 120]} intensity={0.85} color="#9AC2EE" />
+      <directionalLight ref={rimRef} position={[-110, 38, 120]} intensity={0.60} color="#9AC2EE" />
 
       {/* Swirling luminous cloud sea beneath the floating kingdom */}
       <mesh

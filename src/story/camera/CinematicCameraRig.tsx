@@ -14,11 +14,24 @@ function smoothEase(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
+/**
+ * Preserves horizontal gateway framing on narrower viewports (e.g. 1150x1048,
+ * 390x844) while leaving 16:9 desktop (1920x1080, 1280x720) unchanged.
+ */
+function computeResponsiveFov(baseFovDeg: number, aspect: number): number {
+  if (!Number.isFinite(aspect) || aspect <= 0) return baseFovDeg;
+  const minHfovRad = THREE.MathUtils.degToRad(58);
+  const neededVfovDeg = THREE.MathUtils.radToDeg(
+    2 * Math.atan(Math.tan(minHfovRad * 0.5) / Math.max(0.35, aspect))
+  );
+  return Math.min(76, Math.max(baseFovDeg, neededVfovDeg));
+}
+
 const INTRO_KEYFRAMES: readonly { t: number; pos: [number, number, number]; look: [number, number, number]; fov: number }[] = [
   { t: 0.0, pos: [0, 26.0, 92.0], look: [0, 9.0, -8.0], fov: 50 },
-  { t: 0.42, pos: [-14.0, 14.0, 56.0], look: [2.0, 8.0, -4.0], fov: 47 },
-  { t: 0.78, pos: [4.5, 6.6, 36.0], look: [0, 8.4, -3.0], fov: 46 },
-  { t: 1.0, pos: [0, 4.2, 29.5], look: [0, 8.2, -3.0], fov: 45 },
+  { t: 0.42, pos: [-11.0, 12.5, 58.0], look: [-1.0, 9.0, -4.0], fov: 47 },
+  { t: 0.78, pos: [-5.8, 6.3, 45.0], look: [-2.0, 9.4, -3.0], fov: 46 },
+  { t: 1.0, pos: [-4.5, 5.4, 39.0], look: [-2.0, 9.7, -3.0], fov: 45 },
 ];
 
 function sampleIntro(
@@ -227,7 +240,7 @@ export const CinematicCameraRig: React.FC = () => {
         lookMat.current.lookAt(currentPos.current, currentLook.current, upVec.current);
         camera.quaternion.setFromRotationMatrix(lookMat.current);
         if (camera instanceof THREE.PerspectiveCamera) {
-          camera.fov = initFov;
+          camera.fov = computeResponsiveFov(initFov, camera.aspect);
           camera.updateProjectionMatrix();
         }
       }
@@ -283,7 +296,8 @@ export const CinematicCameraRig: React.FC = () => {
     camera.quaternion.slerp(targetQuat.current, tSpatial);
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      const nextFov = camera.fov + (targetFov - camera.fov) * tSpatial;
+      const responsiveTargetFov = computeResponsiveFov(targetFov, camera.aspect);
+      const nextFov = camera.fov + (responsiveTargetFov - camera.fov) * tSpatial;
       if (Math.abs(nextFov - camera.fov) > 0.01) {
         camera.fov = nextFov;
         camera.updateProjectionMatrix();

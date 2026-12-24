@@ -127,10 +127,10 @@ export const HeroFlora: React.FC<HeroFloraProps> = ({ quality }) => {
 
   const { cypressTrees, broadleafTrees, bushes, blossoms, grassTufts } = useMemo(() => {
     const rng = createSeededRng(5521);
-    const maxTrees = quality === 'low' ? 32 : quality === 'medium' ? 56 : 78;
-    const maxBushes = quality === 'low' ? 36 : quality === 'medium' ? 68 : 96;
-    const maxBlossoms = quality === 'low' ? 24 : quality === 'medium' ? 48 : 72;
-    const maxGrass = quality === 'low' ? 180 : quality === 'medium' ? 420 : 680;
+    const maxTrees = quality === 'low' ? 24 : quality === 'medium' ? 52 : 78;
+    const maxBushes = quality === 'low' ? 28 : quality === 'medium' ? 60 : 96;
+    const maxBlossoms = quality === 'low' ? 18 : quality === 'medium' ? 42 : 72;
+    const maxGrass = quality === 'low' ? 140 : quality === 'medium' ? 380 : 680;
 
     const placed: TreePlacement[] = [];
     let attempts = 0;
@@ -141,8 +141,8 @@ export const HeroFlora: React.FC<HeroFloraProps> = ({ quality }) => {
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
 
-      // Keep the camera approach, stairs, and archway corridor completely clear
-      if (Math.abs(x) < 8.5 && z > -18 && z < 28) continue;
+      // Keep the camera approach, courtyard planting beds, viaduct causeway, and archway corridor clear
+      if (Math.abs(x) < 10.6 && z > -22 && z < 34) continue;
       if (Math.abs(x) < 16.0 && z > -8 && z < 4.5) continue;
       if (x > 14.0 && z > 3.0 && z < 16.0) continue;
 
@@ -163,14 +163,14 @@ export const HeroFlora: React.FC<HeroFloraProps> = ({ quality }) => {
       let z = 0;
       if (isForegroundFrame) {
         const side = i % 2 === 0 ? -1 : 1;
-        x = side * (6.2 + rng() * 4.5);
+        x = side * (10.4 + rng() * 3.8);
         z = 3.0 + rng() * 18.0;
       } else {
         const angle = rng() * Math.PI * 2;
-        const dist = 9.0 + rng() * 24.0;
+        const dist = 10.8 + rng() * 22.0;
         x = Math.cos(angle) * dist;
         z = Math.sin(angle) * dist;
-        if (Math.abs(x) < 6.4 && z > -16 && z < 24) continue;
+        if (Math.abs(x) < 10.6 && z > -22 && z < 30) continue;
         if (x > 14.5 && z > 3.0 && z < 16.0) continue;
       }
       const base = 0.72 + rng() * 0.88;
@@ -377,7 +377,7 @@ export const HeroFlora: React.FC<HeroFloraProps> = ({ quality }) => {
           </>
         )}
       </group>
-      <instancedMesh ref={bushRef} args={[shrubGeometry, bushMat, bushes.length]} castShadow receiveShadow />
+      <instancedMesh ref={bushRef} args={[shrubGeometry, bushMat, bushes.length]} castShadow={quality === 'high'} receiveShadow={quality !== 'low'} />
       <instancedMesh ref={blossomRef} args={[blossomGeom, blossomMat, blossoms.length]} />
       <instancedMesh ref={grassRef} args={[grassGeom, undefined, grassTufts.length]}>
         <meshStandardMaterial

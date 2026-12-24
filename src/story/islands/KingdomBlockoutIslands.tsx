@@ -17,14 +17,41 @@ import type { QualityTier } from '../types/kingdom.types';
 interface KingdomBlockoutIslandsProps {
   quality: QualityTier;
   textures: ProceduralTextureSet;
+  prewarmed?: boolean;
 }
+
+const DistanceDetailGroup: React.FC<{
+  anchor: readonly [number, number, number];
+  showDist: number;
+  hideDist: number;
+  prewarmed: boolean;
+  children: React.ReactNode;
+}> = ({ anchor, showDist, hideDist, prewarmed, children }) => {
+  const ref = useRef<THREE.Group>(null);
+  const anchorVec = useMemo(() => new THREE.Vector3(anchor[0], anchor[1], anchor[2]), [anchor]);
+  const vis = useRef(true);
+
+  useFrame(({ camera }) => {
+    if (!ref.current || !prewarmed) return;
+    const d = camera.position.distanceTo(anchorVec);
+    if (vis.current && d > hideDist) {
+      vis.current = false;
+      ref.current.visible = false;
+    } else if (!vis.current && d < showDist) {
+      vis.current = true;
+      ref.current.visible = true;
+    }
+  });
+
+  return <group ref={ref}>{children}</group>;
+};
 
 /**
  * Coherent architectural blockout of Chapters 02–07 plus distant atmospheric
  * silhouette islands. Each chapter destination shares the hero island's PBR
  * limestone/cliff/shingle textures for one unified sky civilization.
  */
-export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ quality, textures }) => {
+export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ quality, textures, prewarmed = true }) => {
   const segs = quality === 'low' ? 24 : 36;
   const armillaryRef = useRef<THREE.Group>(null);
   const libraryRingsRef = useRef<THREE.Group>(null);
@@ -218,78 +245,84 @@ export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ 
         <mesh position={[-9.5, 4.2, -3]} rotation={[0.14, -0.32, 0]} material={stoneDarkMat}>
           <boxGeometry args={[16, 0.9, 3.2]} />
         </mesh>
-        {/* Artisan Workshop Towers */}
-        {[
-          [-3, 6.2, 0, 5.2, 8.2],
-          [5, 7.6, -4, 4.2, 11.0],
-          [-18, 8.5, -6, 3.6, 7.5],
-          [16, 4.0, -12, 4.0, 8.5],
-        ].map(([x, y, z, w, h], i) => (
-          <group key={`creat-tow-${i}`} position={[x, y, z]}>
-            <mesh material={stoneMat}>
-              <boxGeometry args={[w, h, w]} />
-            </mesh>
-            <mesh position={[0, h * 0.5 + 1.8, 0]} material={roofTerracottaMat}>
-              <coneGeometry args={[w * 0.72, 3.8, 4]} />
-            </mesh>
-          </group>
-        ))}
+        {/* Artisan Workshop Towers (culled when >185m away, island silhouette preserved) */}
+        <DistanceDetailGroup anchor={creations.islandPosition} showDist={165} hideDist={185} prewarmed={prewarmed}>
+          {[
+            [-3, 6.2, 0, 5.2, 8.2],
+            [5, 7.6, -4, 4.2, 11.0],
+            [-18, 8.5, -6, 3.6, 7.5],
+            [16, 4.0, -12, 4.0, 8.5],
+          ].map(([x, y, z, w, h], i) => (
+            <group key={`creat-tow-${i}`} position={[x, y, z]}>
+              <mesh material={stoneMat}>
+                <boxGeometry args={[w, h, w]} />
+              </mesh>
+              <mesh position={[0, h * 0.5 + 1.8, 0]} material={roofTerracottaMat}>
+                <coneGeometry args={[w * 0.72, 3.8, 4]} />
+              </mesh>
+            </group>
+          ))}
+        </DistanceDetailGroup>
       </group>
 
       {/* Chapter 06 — Observatory of Tomorrow (celestial dome + rotating armillary) */}
       <group position={[...observatory.islandPosition]} name="chapter-06-observatory">
         <mesh geometry={chapterGeoms[4]} material={islandMat} receiveShadow />
-        <mesh position={[0, 5.5, 0]} material={stoneMat} castShadow>
-          <cylinderGeometry args={[6.8, 7.6, 7.2, 16]} />
-        </mesh>
-        <mesh position={[0, 9.6, 0]} material={stoneDarkMat}>
-          <sphereGeometry args={[6.5, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-        </mesh>
-        {/* Rotating celestial bronze-gold armillary */}
-        <group ref={armillaryRef} position={[0, 17.5, 0]}>
-          <mesh material={goldMat}>
-            <torusGeometry args={[5.2, 0.24, 12, 48]} />
+        <DistanceDetailGroup anchor={observatory.islandPosition} showDist={175} hideDist={195} prewarmed={prewarmed}>
+          <mesh position={[0, 5.5, 0]} material={stoneMat} castShadow>
+            <cylinderGeometry args={[6.8, 7.6, 7.2, 16]} />
           </mesh>
-          <mesh rotation={[Math.PI / 2, 0.4, 0]} material={goldMat}>
-            <torusGeometry args={[4.1, 0.18, 12, 40]} />
+          <mesh position={[0, 9.6, 0]} material={stoneDarkMat}>
+            <sphereGeometry args={[6.5, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
           </mesh>
-          <mesh rotation={[0.5, 0, Math.PI / 2]} material={goldMat}>
-            <torusGeometry args={[3.1, 0.14, 10, 36]} />
-          </mesh>
-          <mesh material={glowMat}>
-            <sphereGeometry args={[1.05, 16, 14]} />
-          </mesh>
-        </group>
+          {/* Rotating celestial bronze-gold armillary */}
+          <group ref={armillaryRef} position={[0, 17.5, 0]}>
+            <mesh material={goldMat}>
+              <torusGeometry args={[5.2, 0.24, 12, 48]} />
+            </mesh>
+            <mesh rotation={[Math.PI / 2, 0.4, 0]} material={goldMat}>
+              <torusGeometry args={[4.1, 0.18, 12, 40]} />
+            </mesh>
+            <mesh rotation={[0.5, 0, Math.PI / 2]} material={goldMat}>
+              <torusGeometry args={[3.1, 0.14, 10, 36]} />
+            </mesh>
+            <mesh material={glowMat}>
+              <sphereGeometry args={[1.05, 16, 14]} />
+            </mesh>
+          </group>
+        </DistanceDetailGroup>
       </group>
 
       {/* Chapter 07 — Beyond the Horizon (golden sky sanctuary pavilion) */}
       <group position={[...horizon.islandPosition]} name="chapter-07-horizon">
         <mesh geometry={chapterGeoms[5]} material={islandMat} receiveShadow />
-        {/* Elevated circular marble plinth */}
-        <mesh position={[0, 2.8, 0]} material={stoneMat} receiveShadow>
-          <cylinderGeometry args={[10.5, 11.2, 1.4, 24]} />
-        </mesh>
-        {/* Eight slender sanctuary colonnade pillars */}
-        {Array.from({ length: 8 }).map((_, i) => {
-          const a = (i / 8) * Math.PI * 2;
-          return (
-            <mesh
-              key={`sanc-col-${i}`}
-              position={[Math.cos(a) * 8.2, 7.6, Math.sin(a) * 8.2]}
-              material={stoneMat}
-            >
-              <cylinderGeometry args={[0.52, 0.65, 8.8, 10]} />
-            </mesh>
-          );
-        })}
-        {/* Open golden crown halo */}
-        <mesh position={[0, 12.2, 0]} rotation={[Math.PI / 2, 0, 0]} material={goldMat}>
-          <torusGeometry args={[8.2, 0.42, 12, 48]} />
-        </mesh>
-        {/* Floating dawn beacon crystal */}
-        <mesh ref={horizonCrystalRef} position={[0, 9.5, 0]} material={glowMat}>
-          <octahedronGeometry args={[1.45, 0]} />
-        </mesh>
+        <DistanceDetailGroup anchor={horizon.islandPosition} showDist={185} hideDist={205} prewarmed={prewarmed}>
+          {/* Elevated circular marble plinth */}
+          <mesh position={[0, 2.8, 0]} material={stoneMat} receiveShadow>
+            <cylinderGeometry args={[10.5, 11.2, 1.4, 24]} />
+          </mesh>
+          {/* Eight slender sanctuary colonnade pillars */}
+          {Array.from({ length: 8 }).map((_, i) => {
+            const a = (i / 8) * Math.PI * 2;
+            return (
+              <mesh
+                key={`sanc-col-${i}`}
+                position={[Math.cos(a) * 8.2, 7.6, Math.sin(a) * 8.2]}
+                material={stoneMat}
+              >
+                <cylinderGeometry args={[0.52, 0.65, 8.8, 10]} />
+              </mesh>
+            );
+          })}
+          {/* Open golden crown halo */}
+          <mesh position={[0, 12.2, 0]} rotation={[Math.PI / 2, 0, 0]} material={goldMat}>
+            <torusGeometry args={[8.2, 0.42, 12, 48]} />
+          </mesh>
+          {/* Floating dawn beacon crystal */}
+          <mesh ref={horizonCrystalRef} position={[0, 9.5, 0]} material={glowMat}>
+            <octahedronGeometry args={[1.45, 0]} />
+          </mesh>
+        </DistanceDetailGroup>
       </group>
 
       {/* Mid-route warm stepping islets with ruin accents filling every gap */}
