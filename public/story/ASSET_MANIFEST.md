@@ -27,3 +27,10 @@ All external assets used in `/story` are **CC0 1.0 Universal (Public Domain)** f
 | `periwinkle_plant` (1k glTF) | Amal Kumar | CC0 | https://polyhaven.com/a/periwinkle_plant | `tools/blender/assets/periwinkle_plant/` | Flowering garden accents along stone borders. |
 | `moss_01` (1k glTF) | Rob Tuytel | CC0 | https://polyhaven.com/a/moss_01 | `tools/blender/assets/moss_01/` | Mossy stone & cliff-edge accents. |
 | `Xbot.glb` | Three.js / Mixamo | MIT | https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Xbot.glb | `tools/blender/assets/traveller/Xbot.glb` | Rigged character with `idle` & `walk` animations restyled as the Floating Kingdom Traveller. |
+
+### Phase 3.9 — Reusable Vegetation Library
+
+| Asset | Author(s) | License | Source URL | Local Path | Modifications |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `foliage_atlas.png` (1024×1024 RGBA) | Original (Blender/NumPy) | CC0 | Generated via `scripts/build_vegetation_library.py` | `public/story/textures/vegetation/foliage_atlas.png` | 6-cell alpha-tested foliage atlas (palm fronds, ferns, broadleaf clusters, cypress tufts, ivy, wildflowers). |
+| `vegetation-library-v2.glb` | Original (Blender 5.3.1) | CC0 | Generated via `scripts/build_vegetation_library.py` | `public/story/models/vegetation-library-v2.glb` | 15 reusable vegetation variants (3 palms, 3 broadleaf, 2 cypress, 2 shrubs, grass, fern, tropical, wildflower, hanging ivy), Meshopt-compressed. |

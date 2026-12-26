@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import { SUN_POSITION } from '../config/kingdomConfig';
+import { KINGDOM_CHAPTERS, SUN_POSITION } from '../config/kingdomConfig';
 import { createSeededRng } from '../islands/proceduralNoise';
 import {
   createCloudSeaMaterial,
@@ -23,8 +23,11 @@ interface KingdomAtmosphereProps {
 export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality }) => {
   const skyMaterial = useMemo(() => createSkyDomeMaterial(), []);
   const cloudSeaMat = useMemo(() => createCloudSeaMaterial(), []);
-  const openingVeilMat = useMemo(() => createCloudVeilMaterial(0.68), []);
-  const bankVeilMat = useMemo(() => createCloudVeilMaterial(0.46), []);
+  const openingVeilMat = useMemo(() => createCloudVeilMaterial(0.68, 1.1, 0.1), []);
+  const nearCloudMat = useMemo(() => createCloudVeilMaterial(0.48, 1.4, 0.0), []);
+  const midCloudMat = useMemo(() => createCloudVeilMaterial(0.40, 0.85, 0.25), []);
+  const farCloudMat = useMemo(() => createCloudVeilMaterial(0.34, 0.42, 0.5), []);
+  const islandMistMat = useMemo(() => createCloudVeilMaterial(0.36, 0.65, 0.68), []);
   const motesMat = useMemo(() => createGoldenMotesMaterial(), []);
 
   const fogRef = useRef<THREE.FogExp2>(null);
@@ -33,29 +36,40 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
   const skyMatRef = useRef<THREE.ShaderMaterial>(skyMaterial);
   const cloudSeaMatRef = useRef<THREE.ShaderMaterial>(cloudSeaMat);
   const openingVeilRef = useRef<THREE.Group>(null);
+  const nearCloudGroupRef = useRef<THREE.Group>(null);
+  const midCloudGroupRef = useRef<THREE.Group>(null);
+  const farCloudGroupRef = useRef<THREE.Group>(null);
   const openingVeilMatRef = useRef<THREE.ShaderMaterial>(openingVeilMat);
-  const bankVeilMatRef = useRef<THREE.ShaderMaterial>(bankVeilMat);
+  const nearCloudMatRef = useRef<THREE.ShaderMaterial>(nearCloudMat);
+  const midCloudMatRef = useRef<THREE.ShaderMaterial>(midCloudMat);
+  const farCloudMatRef = useRef<THREE.ShaderMaterial>(farCloudMat);
+  const islandMistMatRef = useRef<THREE.ShaderMaterial>(islandMistMat);
   const motesMatRef = useRef<THREE.ShaderMaterial>(motesMat);
 
-    // Multi-elevation flanking & high-altitude cloud banks
-  const { cloudBanks, highClouds } = useMemo(() => {
+  // Multi-elevation parallax cloud layers + distant island atmospheric mist
+  const { nearClouds, midClouds, highClouds, islandMists } = useMemo(() => {
     const rng = createSeededRng(4207);
-    const count = quality === 'low' ? 18 : quality === 'medium' ? 30 : 42;
-    const list: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
-    for (let i = 0; i < count; i++) {
-      const z = 72 - (i / count) * 560 + (rng() - 0.5) * 28;
+    const bankCount = quality === 'low' ? 14 : quality === 'medium' ? 28 : 40;
+    const near: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
+    const mid: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
+
+    for (let i = 0; i < bankCount; i++) {
+      const z = 68 - (i / bankCount) * 560 + (rng() - 0.5) * 28;
       const side = i % 2 === 0 ? -1 : 1;
       const climb = z < -120 ? Math.min(1, (-120 - z) / 340) * 34 : 0;
-      list.push({
-        x: side * (46 + rng() * 115),
-        y: -18 + climb + (rng() - 0.35) * 28,
+      const item = {
+        x: side * (52 + rng() * 115),
+        y: -18 + climb + (rng() - 0.35) * 26,
         z,
-        w: 80 + rng() * 75,
-        h: 36 + rng() * 28,
+        w: 78 + rng() * 72,
+        h: 34 + rng() * 26,
         ry: (rng() - 0.5) * 0.45,
-      });
+      };
+      if (i % 2 === 0) near.push(item);
+      else mid.push(item);
     }
-    const highCount = quality === 'low' ? 6 : 14;
+
+    const highCount = quality === 'low' ? 5 : quality === 'medium' ? 10 : 14;
     const highList: { x: number; y: number; z: number; w: number; h: number; ry: number }[] = [];
     for (let i = 0; i < highCount; i++) {
       highList.push({
@@ -67,7 +81,21 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         ry: (rng() - 0.5) * 0.3,
       });
     }
-    return { cloudBanks: list, highClouds: highList };
+
+    // Subtle atmospheric mist collars beneath distant floating islands (Chapters 02-04)
+    const mists =
+      quality === 'low'
+        ? []
+        : KINGDOM_CHAPTERS.slice(1, 4).map((ch, idx) => ({
+            x: ch.islandPosition[0],
+            y: ch.islandPosition[1] - (idx === 0 ? 6.5 : 8.0),
+            z: ch.islandPosition[2] + 6,
+            w: 58 + idx * 12,
+            h: 24 + idx * 4,
+            ry: idx === 1 ? -0.35 : 0.25,
+          }));
+
+    return { nearClouds: near, midClouds: mid, highClouds: highList, islandMists: mists };
   }, [quality]);
 
   // Sunlit golden dust motes floating along the opening & kingdom corridor
@@ -104,30 +132,60 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
     skyMatRef.current = skyMaterial;
     cloudSeaMatRef.current = cloudSeaMat;
     openingVeilMatRef.current = openingVeilMat;
-    bankVeilMatRef.current = bankVeilMat;
+    nearCloudMatRef.current = nearCloudMat;
+    midCloudMatRef.current = midCloudMat;
+    farCloudMatRef.current = farCloudMat;
+    islandMistMatRef.current = islandMistMat;
     motesMatRef.current = motesMat;
     return () => {
       skyMaterial.dispose();
       cloudSeaMat.dispose();
       openingVeilMat.dispose();
-      bankVeilMat.dispose();
+      nearCloudMat.dispose();
+      midCloudMat.dispose();
+      farCloudMat.dispose();
+      islandMistMat.dispose();
       motesMat.dispose();
       moteGeometry.dispose();
     };
-  }, [skyMaterial, cloudSeaMat, openingVeilMat, bankVeilMat, motesMat, moteGeometry]);
+  }, [
+    skyMaterial,
+    cloudSeaMat,
+    openingVeilMat,
+    nearCloudMat,
+    midCloudMat,
+    farCloudMat,
+    islandMistMat,
+    motesMat,
+    moteGeometry,
+  ]);
 
   const timeRef = useRef(0);
   useFrame((_, rawDelta) => {
     const dt = Math.min(Math.max(rawDelta, 0), 0.1);
-    const speed = storyStore.getReducedMotion() ? 0.15 : 1.0;
+    const speed = storyStore.getReducedMotion() ? 0.12 : 1.0;
     timeRef.current += dt * speed;
     const t = timeRef.current;
 
     skyMatRef.current.uniforms.uTime.value = t;
     cloudSeaMatRef.current.uniforms.uTime.value = t;
     openingVeilMatRef.current.uniforms.uTime.value = t;
-    bankVeilMatRef.current.uniforms.uTime.value = t;
+    nearCloudMatRef.current.uniforms.uTime.value = t;
+    midCloudMatRef.current.uniforms.uTime.value = t;
+    farCloudMatRef.current.uniforms.uTime.value = t;
+    islandMistMatRef.current.uniforms.uTime.value = t;
     motesMatRef.current.uniforms.uTime.value = t;
+
+    // Subtle multi-layer parallax drift synchronized with wind
+    if (nearCloudGroupRef.current) {
+      nearCloudGroupRef.current.position.x = Math.sin(t * 0.045) * 4.5;
+    }
+    if (midCloudGroupRef.current) {
+      midCloudGroupRef.current.position.x = Math.sin(t * 0.028 + 1.1) * 3.0;
+    }
+    if (farCloudGroupRef.current) {
+      farCloudGroupRef.current.position.x = Math.sin(t * 0.016 + 2.4) * 2.0;
+    }
 
     // Opening mist-parting choreography driven by introProgress [0 -> 1] and scroll progress
     const introP = storyStore.getIntroProgress();
@@ -139,10 +197,10 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
       fogRef.current.density = THREE.MathUtils.lerp(0.0055, 0.0028, chapterTransition);
     }
     if (fillRef.current) {
-      fillRef.current.intensity = THREE.MathUtils.lerp(0.63, 0.92, chapterTransition);
+      fillRef.current.intensity = THREE.MathUtils.lerp(0.78, 0.98, chapterTransition);
     }
     if (rimRef.current) {
-      rimRef.current.intensity = THREE.MathUtils.lerp(0.60, 0.85, chapterTransition);
+      rimRef.current.intensity = THREE.MathUtils.lerp(0.76, 0.92, chapterTransition);
     }
     const part = Math.max(0, Math.min(1, Math.max(introP * 1.15, scrollP / 0.045)));
     const smoothPart = part * part * (3 - 2 * part);
@@ -179,7 +237,8 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         <primitive object={skyMaterial} attach="material" />
       </mesh>
 
-      {/* Warm directional key + cool fill. Sun distance is ~277m: shadow far must cover the gateway. */}
+      {/* Warm directional key + cool fill + soft bounce ambient so steep slopes never crush to black */}
+      <ambientLight intensity={0.22} color="#EED8BA" />
       <hemisphereLight ref={fillRef} args={['#9EC4EC', '#8B7456', 0.63]} />
       <directionalLight
         position={[SUN_POSITION[0], SUN_POSITION[1], SUN_POSITION[2]]}
@@ -189,11 +248,11 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
         shadow-camera-near={135}
-        shadow-camera-far={365}
-        shadow-camera-left={-32}
-        shadow-camera-right={32}
-        shadow-camera-top={28}
-        shadow-camera-bottom={-28}
+        shadow-camera-far={385}
+        shadow-camera-left={-38}
+        shadow-camera-right={34}
+        shadow-camera-top={32}
+        shadow-camera-bottom={-34}
         shadow-bias={-0.00025}
         shadow-normalBias={0.045}
         shadow-radius={2.5}
@@ -212,18 +271,36 @@ export const KingdomAtmosphere: React.FC<KingdomAtmosphereProps> = ({ quality })
         <primitive object={cloudSeaMat} attach="material" />
       </mesh>
 
-      {/* Soft painted flanking & high-altitude cloud banks for rich depth */}
+      {/* Multi-depth parallax cloud layers + distant island atmospheric mist */}
       <group name="layered-cloud-banks">
-        {cloudBanks.map((b, i) => (
-          <mesh key={`cbank-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
-            <planeGeometry args={[b.w, b.h]} />
-            <primitive object={bankVeilMat} attach="material" />
-          </mesh>
-        ))}
-        {highClouds.map((b, i) => (
-          <mesh key={`chigh-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
-            <planeGeometry args={[b.w, b.h]} />
-            <primitive object={bankVeilMat} attach="material" />
+        <group ref={nearCloudGroupRef}>
+          {nearClouds.map((b, i) => (
+            <mesh key={`cnear-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
+              <planeGeometry args={[b.w, b.h]} />
+              <primitive object={nearCloudMat} attach="material" />
+            </mesh>
+          ))}
+        </group>
+        <group ref={midCloudGroupRef}>
+          {midClouds.map((b, i) => (
+            <mesh key={`cmid-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
+              <planeGeometry args={[b.w, b.h]} />
+              <primitive object={midCloudMat} attach="material" />
+            </mesh>
+          ))}
+        </group>
+        <group ref={farCloudGroupRef}>
+          {highClouds.map((b, i) => (
+            <mesh key={`chigh-${i}`} position={[b.x, b.y, b.z]} rotation={[0, b.ry, 0]}>
+              <planeGeometry args={[b.w, b.h]} />
+              <primitive object={farCloudMat} attach="material" />
+            </mesh>
+          ))}
+        </group>
+        {islandMists.map((m, i) => (
+          <mesh key={`imist-${i}`} position={[m.x, m.y, m.z]} rotation={[0, m.ry, 0]}>
+            <planeGeometry args={[m.w, m.h]} />
+            <primitive object={islandMistMat} attach="material" />
           </mesh>
         ))}
       </group>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -10,6 +10,7 @@ import {
   STEPPING_ISLETS,
 } from '../config/kingdomConfig';
 import { buildFloatingIslandGeometry, buildRockSpireGeometry } from './islandGeometry';
+import { loadStoryGlb } from './useStoryGlb';
 import type { ProceduralTextureSet } from '../materials/kingdomTextures';
 import { storyStore } from '../state/storyStore';
 import type { QualityTier } from '../types/kingdom.types';
@@ -56,6 +57,60 @@ export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ 
   const armillaryRef = useRef<THREE.Group>(null);
   const libraryRingsRef = useRef<THREE.Group>(null);
   const horizonCrystalRef = useRef<THREE.Mesh>(null);
+  const [shrubAsset, setShrubAsset] = useState<{ geom: THREE.BufferGeometry; tex: THREE.Texture | null } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadStoryGlb('/story/models/vegetation-library-v2.glb')
+      .then((gltf) => {
+        if (!active) return;
+        gltf.scene.traverse((c) => {
+          if (c instanceof THREE.Mesh && c.name === 'Shrub_B') {
+            c.updateMatrix();
+            const baked = c.geometry.clone();
+            const pos = baked.getAttribute('position');
+            if (pos && !(pos.array instanceof Float32Array)) {
+              const f32 = new Float32Array(pos.count * 3);
+              const v = new THREE.Vector3();
+              for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+                f32[i * 3] = v.x;
+                f32[i * 3 + 1] = v.y;
+                f32[i * 3 + 2] = v.z;
+              }
+              baked.setAttribute('position', new THREE.BufferAttribute(f32, 3));
+            }
+            baked.applyMatrix4(c.matrix);
+            baked.computeBoundingBox();
+            baked.computeBoundingSphere();
+            const m = c.material as THREE.MeshStandardMaterial;
+            if (m?.map) m.map.colorSpace = THREE.SRGBColorSpace;
+            setShrubAsset({ geom: baked, tex: m?.map ?? null });
+          }
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const shrubMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: shrubAsset?.tex ?? null,
+        alphaTest: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 0.82,
+      }),
+    [shrubAsset]
+  );
+
+  useEffect(() => {
+    return () => {
+      shrubMat.dispose();
+    };
+  }, [shrubMat]);
 
   const chapterGeoms = useMemo(
     () =>
@@ -338,9 +393,13 @@ export const KingdomBlockoutIslands: React.FC<KingdomBlockoutIslandsProps> = ({ 
             <mesh position={[0, 0.9, 0]} material={stoneMat}>
               <boxGeometry args={[2.0, 1.8, 2.0]} />
             </mesh>
-            <mesh position={[0, 2.6, 0]} material={foliageMat}>
-              <dodecahedronGeometry args={[1.4, 1]} />
-            </mesh>
+            {shrubAsset ? (
+              <mesh position={[0, 1.75, 0]} scale={1.15} rotation={[0, i * 1.1, 0]} geometry={shrubAsset.geom} material={shrubMat} />
+            ) : (
+              <mesh position={[0, 2.6, 0]} material={foliageMat}>
+                <dodecahedronGeometry args={[1.4, 1]} />
+              </mesh>
+            )}
           </group>
         ))}
       </group>

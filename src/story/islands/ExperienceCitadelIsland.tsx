@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { KINGDOM_CHAPTERS, KINGDOM_PALETTE } from '../config/kingdomConfig';
-import { createCloudVeilMaterial, createWaterfallMaterial } from '../shaders/kingdomShaders';
+import { CascadingWaterfall } from '../environment/CascadingWaterfall';
 import { useStoryGlb } from './useStoryGlb';
 import { storyStore } from '../state/storyStore';
+import type { QualityTier } from '../types/kingdom.types';
 
 /**
  * Chapter 03 — Citadel of Experience (Phase 2.1 Bespoke Blender Fortress).
@@ -14,14 +15,9 @@ import { storyStore } from '../state/storyStore';
  * and pairs it with a gentle rotating engineering astrolabe finial and
  * cascading cliff waterfall.
  */
-export const ExperienceCitadelIsland: React.FC = () => {
+export const ExperienceCitadelIsland: React.FC<{ quality?: QualityTier }> = ({ quality = 'high' }) => {
   const citadelScene = useStoryGlb('/story/models/experience-citadel.glb', true, true);
   const citadel = KINGDOM_CHAPTERS[2];
-
-  const waterfallMat = useMemo(() => createWaterfallMaterial(), []);
-  const mistMat = useMemo(() => createCloudVeilMaterial(0.55), []);
-  const waterfallMatRef = useRef<THREE.ShaderMaterial>(waterfallMat);
-  const mistMatRef = useRef<THREE.ShaderMaterial>(mistMat);
 
   const goldMat = useMemo(
     () =>
@@ -36,22 +32,16 @@ export const ExperienceCitadelIsland: React.FC = () => {
   const timeRef = useRef(0);
 
   useEffect(() => {
-    waterfallMatRef.current = waterfallMat;
-    mistMatRef.current = mistMat;
     return () => {
-      waterfallMat.dispose();
-      mistMat.dispose();
       goldMat.dispose();
     };
-  }, [waterfallMat, mistMat, goldMat]);
+  }, [goldMat]);
 
   useFrame((_, rawDelta) => {
     const motion = storyStore.getReducedMotion() ? 0.15 : 1.0;
     timeRef.current += Math.min(Math.max(rawDelta, 0), 0.1) * motion;
     const t = timeRef.current;
 
-    waterfallMatRef.current.uniforms.uTime.value = t;
-    mistMatRef.current.uniforms.uTime.value = t;
     if (ringRef.current) {
       ringRef.current.rotation.y = t * 0.28;
     }
@@ -74,17 +64,16 @@ export const ExperienceCitadelIsland: React.FC = () => {
         </mesh>
       </group>
 
-      {/* Cascading cliff waterfall dropping into mist */}
-      <group position={[-12.5, 1.2, 16.5]} rotation={[0, -0.35, 0]}>
-        <mesh position={[0, -14.5, 0]}>
-          <planeGeometry args={[3.4, 30.0, 6, 18]} />
-          <primitive object={waterfallMat} attach="material" />
-        </mesh>
-        <mesh position={[0, -27.5, 1.8]}>
-          <planeGeometry args={[16, 10]} />
-          <primitive object={mistMat} attach="material" />
-        </mesh>
-      </group>
+      {/* Cascading cliff waterfall with rocky origin, foam & mist */}
+      <CascadingWaterfall
+        position={[-12.5, 1.2, 16.5]}
+        rotationY={-0.35}
+        width={4.2}
+        dropHeight={30.0}
+        quality={quality}
+        showPool
+        name="citadel-waterfall"
+      />
     </group>
   );
 };

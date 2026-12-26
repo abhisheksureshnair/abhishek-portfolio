@@ -3,8 +3,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { KINGDOM_PALETTE, USE_COURTYARD_V2, USE_GATEWAY_V2, USE_HERO_ISLAND_V2 } from '../config/kingdomConfig';
-import { createCloudVeilMaterial, createWaterfallMaterial } from '../shaders/kingdomShaders';
+import { KINGDOM_PALETTE, USE_COURTYARD_V2, USE_GATEWAY_V2, USE_HERO_ISLAND_V2, USE_VIADUCT_V2 } from '../config/kingdomConfig';
+import { CascadingWaterfall } from '../environment/CascadingWaterfall';
 import type { ProceduralTextureSet } from '../materials/kingdomTextures';
 import { applyKingdomPbrToScene, type KingdomPbrSet } from '../materials/kingdomPbrMaterials';
 import { useStoryGlb } from './useStoryGlb';
@@ -41,6 +41,11 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
       : USE_HERO_ISLAND_V2
         ? '/story/models/hero-floating-island-v2.glb'
         : '/story/models/hero-floating-island.glb';
+  const viaductUrl = search.includes('bridge=v1')
+    ? '/story/models/viaduct-bridge.glb'
+    : USE_VIADUCT_V2
+      ? '/story/models/viaduct-bridge-v2.glb'
+      : '/story/models/viaduct-bridge.glb';
   const hideProps = search.includes('noprops=1');
   const hideFlora = search.includes('noflora=1');
   const hideTraveller = search.includes('notraveller=1');
@@ -48,7 +53,7 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
   const islandScene = useStoryGlb(heroIslandUrl, false, true);
   const gatewayScene = useStoryGlb(gatewayModelUrl, true, true);
   const courtyardScene = useStoryGlb('/story/models/chapter01-courtyard-v2.glb', true, true);
-  const viaductScene = useStoryGlb('/story/models/viaduct-bridge.glb', true, true);
+  const viaductScene = useStoryGlb(viaductUrl, true, true);
 
   const criticalArchitectureReady = Boolean(
     islandScene && gatewayScene && viaductScene && (!useCourtyardV2 || courtyardScene)
@@ -76,29 +81,8 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
     if (viaductScene) applyKingdomPbrToScene(viaductScene, pbr);
   }, [viaductScene, pbr]);
 
-  // Curved 3D waterfall cascade geometry (no flat vertical strip!)
-  const waterfallArcGeom = useMemo(() => {
-    const geom = new THREE.PlaneGeometry(6.2, 40.0, 12, 28);
-    const pos = geom.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const vNorm = 1.0 - (y + 20.0) / 40.0; // 0 at top -> 1 at bottom
-      const curveZ = Math.sin(Math.min(1, vNorm * 1.4) * Math.PI * 0.5) * 2.8;
-      const archX = (1.0 - (x / 3.1) ** 2) * 0.55;
-      pos.setZ(i, curveZ + archX);
-    }
-    geom.computeVertexNormals();
-    return geom;
-  }, []);
-
   const lanternLightARef = useRef<THREE.PointLight>(null);
   const lanternLightBRef = useRef<THREE.PointLight>(null);
-
-  const waterfallMat = useMemo(() => createWaterfallMaterial(), []);
-  const mistMat = useMemo(() => createCloudVeilMaterial(0.68), []);
-  const waterfallMatRef = useRef<THREE.ShaderMaterial>(waterfallMat);
-  const mistMatRef = useRef<THREE.ShaderMaterial>(mistMat);
 
   const bannerLeftRef = useRef<THREE.Mesh>(null);
   const bannerRightRef = useRef<THREE.Mesh>(null);
@@ -170,12 +154,7 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
   );
 
   useEffect(() => {
-    waterfallMatRef.current = waterfallMat;
-    mistMatRef.current = mistMat;
     return () => {
-      waterfallArcGeom.dispose();
-      waterfallMat.dispose();
-      mistMat.dispose();
       limestoneLightMat.dispose();
       limestoneTrimMat.dispose();
       sandstoneMat.dispose();
@@ -183,7 +162,7 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
       bannerMat.dispose();
       lanternGlowMat.dispose();
     };
-  }, [waterfallArcGeom, waterfallMat, mistMat, limestoneLightMat, limestoneTrimMat, sandstoneMat, goldMat, bannerMat, lanternGlowMat]);
+  }, [limestoneLightMat, limestoneTrimMat, sandstoneMat, goldMat, bannerMat, lanternGlowMat]);
 
   const timeRef = useRef(0);
   useFrame((_, rawDelta) => {
@@ -191,9 +170,6 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
     const motion = storyStore.getReducedMotion() ? 0.15 : 1.0;
     timeRef.current += dt * motion;
     const t = timeRef.current;
-
-    waterfallMatRef.current.uniforms.uTime.value = t;
-    mistMatRef.current.uniforms.uTime.value = t;
 
     if (bannerLeftRef.current) {
       bannerLeftRef.current.rotation.x = 0.06 + Math.sin(t * 1.55) * 0.07 * motion;
@@ -282,46 +258,27 @@ export const GatewayHeroIsland: React.FC<GatewayHeroIslandProps> = ({ quality, t
         </group>
       )}
 
-      {/* Curved Multi-Layered Cascading Waterfalls (gated on island load) */}
+      {/* Curved Multi-Layered Cascading Waterfalls with Rocky Headwaters & Spray (gated on island load) */}
       {criticalArchitectureReady && (
         <>
-          <group position={[27.5, 1.2, 11.0]} rotation={[0, 0.52, 0]} name="hero-waterfall-primary">
-        <mesh position={[0, 0.2, -1.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[4.2, 22]} />
-          <meshStandardMaterial color="#7BCDE0" roughness={0.12} metalness={0.22} />
-        </mesh>
-        <mesh position={[0, -19.2, 0.4]} geometry={waterfallArcGeom}>
-          <primitive object={waterfallMat} attach="material" />
-        </mesh>
-        {/* Secondary spray curtain slightly offset for volumetric parallax */}
-        {quality !== 'low' && (
-          <mesh position={[0.4, -19.8, 1.1]} scale={[1.12, 1.0, 1.08]} geometry={waterfallArcGeom}>
-            <primitive object={waterfallMat} attach="material" />
-          </mesh>
-        )}
-        <mesh position={[0, -35.0, 3.2]}>
-          <planeGeometry args={[28, 18]} />
-          <primitive object={mistMat} attach="material" />
-        </mesh>
-        <mesh position={[2.2, -32.5, 5.2]} rotation={[0, -0.55, 0]}>
-          <planeGeometry args={[24, 15]} />
-          <primitive object={mistMat} attach="material" />
-        </mesh>
-        <mesh position={[-2.0, -33.2, 4.4]} rotation={[0, 0.55, 0]}>
-          <planeGeometry args={[22, 14]} />
-          <primitive object={mistMat} attach="material" />
-        </mesh>
-      </group>
-
-      <group position={[29.5, 0.8, 1.8]} rotation={[0, 1.18, 0]} name="hero-waterfall-secondary">
-        <mesh position={[0, -16.0, 0.4]} scale={[0.52, 0.86, 0.7]} geometry={waterfallArcGeom}>
-          <primitive object={waterfallMat} attach="material" />
-        </mesh>
-        <mesh position={[0, -30.5, 2.2]}>
-          <planeGeometry args={[16, 11]} />
-          <primitive object={mistMat} attach="material" />
-        </mesh>
-      </group>
+          <CascadingWaterfall
+            position={[27.5, 1.2, 11.0]}
+            rotationY={0.52}
+            width={6.2}
+            dropHeight={38.0}
+            quality={quality}
+            showPool
+            name="hero-waterfall-primary"
+          />
+          <CascadingWaterfall
+            position={[29.5, 0.8, 1.8]}
+            rotationY={1.18}
+            width={3.4}
+            dropHeight={33.0}
+            quality={quality}
+            showPool={false}
+            name="hero-waterfall-secondary"
+          />
         </>
       )}
 

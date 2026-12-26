@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { createSeededRng } from './proceduralNoise';
-import { useStoryGlb, useStoryTreeParts } from './useStoryGlb';
+import { loadStoryGlb } from './useStoryGlb';
+import { USE_HERO_ISLAND_V2 } from '../config/kingdomConfig';
 import { storyStore } from '../state/storyStore';
 import type { QualityTier } from '../types/kingdom.types';
 
@@ -12,382 +13,522 @@ interface HeroFloraProps {
   quality: QualityTier;
 }
 
-interface TreePlacement {
+interface Placement {
   x: number;
   y: number;
   z: number;
   scale: number;
   rotY: number;
-  kind: 'cypress' | 'broadleaf';
+  colorHex?: string;
 }
 
-interface BlossomPlacement {
-  x: number;
-  y: number;
-  z: number;
-  scale: number;
-  colorHex: string;
+interface VegAssets {
+  geoms: Record<string, THREE.BufferGeometry>;
+  atlasTex: THREE.Texture | null;
+  islandRoot: THREE.Object3D | null;
+}
+
+function pointToSegDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const wx = px - ax;
+  const wz = pz - az;
+  const lenSq = vx * vx + vz * vz;
+  const t = lenSq > 0 ? Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq)) : 0;
+  return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+}
+
+function isProtectedCorridor(x: number, z: number): boolean {
+  if (Math.abs(x) < 10.6 && z > -24 && z < 34) return true;
+  if (Math.abs(x) < 16.5 && z > -9 && z < 5.0) return true;
+  if (pointToSegDist(x, z, -4.5, -21.0, -16.0, -44.0) < 6.5) return true;
+  if (Math.hypot(x - 27.5, z - 11.0) < 8.5 || Math.hypot(x - 29.5, z - 1.8) < 7.5) return true;
+  return false;
+}
+
+function buildWindVertexReplacement(strength: number, isCrown: boolean): string {
+  return `#include <begin_vertex>
+  float phase = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.31;
+  float mask = ${
+    isCrown
+      ? 'clamp(length(position.xz) * 0.22 + max(0.0, position.y - 3.5) * 0.14, 0.0, 1.0)'
+      : 'clamp(abs(position.y) * 0.85, 0.0, 1.0)'
+  };
+  float gust = sin(uWindTime * 1.65 + phase) * ${strength.toFixed(3)};
+  float flutter = cos(uWindTime * 3.4 + phase * 1.7 + position.x) * ${(strength * 0.35).toFixed(3)};
+  transformed.x += (gust + flutter) * mask;
+  transformed.z += (gust * 0.55 - flutter * 0.4) * mask;`;
+}
+
+function bakeMeshGeometry(mesh: THREE.Mesh): THREE.BufferGeometry {
+  mesh.updateMatrix();
+  const geom = mesh.geometry.clone();
+  const pos = geom.getAttribute('position');
+  if (pos && !(pos.array instanceof Float32Array)) {
+    const f32 = new Float32Array(pos.count * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      f32[i * 3] = v.x;
+      f32[i * 3 + 1] = v.y;
+      f32[i * 3 + 2] = v.z;
+    }
+    geom.setAttribute('position', new THREE.BufferAttribute(f32, 3));
+  }
+  const norm = geom.getAttribute('normal');
+  if (norm && !(norm.array instanceof Float32Array)) {
+    const f32 = new Float32Array(norm.count * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < norm.count; i++) {
+      v.fromBufferAttribute(norm, i);
+      f32[i * 3] = v.x;
+      f32[i * 3 + 1] = v.y;
+      f32[i * 3 + 2] = v.z;
+    }
+    geom.setAttribute('normal', new THREE.BufferAttribute(f32, 3));
+  }
+  geom.applyMatrix4(mesh.matrix);
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
+  return geom;
 }
 
 /**
- * Instanced vegetation for the Gateway of Awakening using Blender 5.3.1
- * Meshopt-compressed GLB tree assets (/story/models/cypress-tree.glb and
- * broadleaf-tree.glb) paired with painterly wildflower foreground clusters.
+ * Phase 3.9.1 High-Quality Vegetation Reconstruction.
+ * - Grounds every Hero Island instance via downward Raycaster against the active island terrain
+ * - Synchronizes animated foliage shadows via customDepthMaterial
+ * - Zero ref mutation during render (0 ESLint warnings)
  */
 export const HeroFlora: React.FC<HeroFloraProps> = ({ quality }) => {
-  const cypressParts = useStoryTreeParts('/story/models/cypress-tree.glb', 'Trunk', 'Canopy');
-  const broadleafParts = useStoryTreeParts('/story/models/broadleaf-tree.glb', 'Trunk', 'Canopy');
-  const shrubGlb = useStoryGlb('/story/models/stylized-shrub.glb', true, true);
+  const [assets, setAssets] = useState<VegAssets | null>(null);
+  const meshRefs = useRef<Record<string, THREE.InstancedMesh | null>>({});
+  const groundGroupRef = useRef<THREE.Group>(null);
+  const windTimeUniformRef = useRef({ value: 0 });
 
-  const shrubGeometry = useMemo(() => {
-    let found: THREE.BufferGeometry | null = null;
-    if (shrubGlb) {
-      shrubGlb.traverse((c) => {
-        if (!found && c instanceof THREE.Mesh) found = c.geometry;
+  useEffect(() => {
+    let active = true;
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const islandUrl = search.includes('island=v1')
+      ? '/story/models/hero-floating-island.glb'
+      : USE_HERO_ISLAND_V2 || search.includes('island=v2')
+        ? '/story/models/hero-floating-island-v2.glb'
+        : '/story/models/hero-floating-island.glb';
+
+    Promise.all([loadStoryGlb('/story/models/vegetation-library-v2.glb'), loadStoryGlb(islandUrl)])
+      .then(([vegGltf, islandGltf]) => {
+        if (!active) return;
+        const geoms: Record<string, THREE.BufferGeometry> = {};
+        let atlasTex: THREE.Texture | null = null;
+
+        vegGltf.scene.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            geoms[child.name] = bakeMeshGeometry(child);
+            const mat = child.material as THREE.MeshStandardMaterial;
+            if (!atlasTex && mat?.map) {
+              atlasTex = mat.map;
+              atlasTex.colorSpace = THREE.SRGBColorSpace;
+              atlasTex.needsUpdate = true;
+            }
+          }
+        });
+        islandGltf.scene.updateMatrixWorld(true);
+        setAssets({ geoms, atlasTex, islandRoot: islandGltf.scene });
+      })
+      .catch((err: unknown) => {
+        console.warn('HeroFlora failed to load vegetation-library-v2.glb:', err);
       });
-    }
-    return found ?? new THREE.IcosahedronGeometry(0.65, 1);
-  }, [shrubGlb]);
 
-  const cyTrunkRef = useRef<THREE.InstancedMesh>(null);
-  const cyCanopyRef = useRef<THREE.InstancedMesh>(null);
-  const blTrunkRef = useRef<THREE.InstancedMesh>(null);
-  const blCanopyRef = useRef<THREE.InstancedMesh>(null);
-  const bushRef = useRef<THREE.InstancedMesh>(null);
-  const blossomRef = useRef<THREE.InstancedMesh>(null);
-  const grassRef = useRef<THREE.InstancedMesh>(null);
-  const canopyGroupRef = useRef<THREE.Group>(null);
-  const grassMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const windShaderRef = useRef<{ uniforms: { uWindTime: { value: number } } } | null>(null);
-
-  const bushGeom = useMemo(() => {
-    const g = new THREE.IcosahedronGeometry(0.75, 1);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const n = 1.0 + Math.sin(x * 4.3 + z * 3.7) * 0.16 + Math.cos(y * 5.1) * 0.12;
-      pos.setXYZ(i, x * n, y * n * 0.72, z * n);
-    }
-    g.computeVertexNormals();
-    return g;
+    return () => {
+      active = false;
+    };
   }, []);
-  const blossomGeom = useMemo(() => new THREE.IcosahedronGeometry(0.24, 0), []);
-  const grassGeom = useMemo(() => {
-    // Tapered 3-blade grass tuft (pointed blades, no rectangular cards!)
-    const geom = new THREE.BufferGeometry();
-    const verts: number[] = [];
-    const uvs: number[] = [];
-    const blades = [
-      { ang: 0.0, lean: 0.18, h: 0.95, w: 0.09 },
-      { ang: 2.1, lean: 0.22, h: 0.82, w: 0.08 },
-      { ang: 4.2, lean: 0.16, h: 0.74, w: 0.08 },
+
+  const { barkMat, palmBarkMat, treeFoliageMat, treeDepthMat, groundFoliageMat } = useMemo(() => {
+    const bark = new THREE.MeshStandardMaterial({ color: '#5E4938', roughness: 0.92, metalness: 0.0 });
+    const palmBark = new THREE.MeshStandardMaterial({ color: '#6E5844', roughness: 0.90, metalness: 0.0 });
+
+    const treeFoliageMat = new THREE.MeshStandardMaterial({
+      map: assets?.atlasTex ?? null,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.80,
+      metalness: 0.0,
+      emissive: '#223816',
+      emissiveIntensity: 0.25,
+    });
+    treeFoliageMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTimeUniformRef.current;
+      shader.vertexShader =
+        `uniform float uWindTime;\n` +
+        shader.vertexShader.replace('#include <begin_vertex>', buildWindVertexReplacement(0.14, true));
+    };
+    treeFoliageMat.customProgramCacheKey = () => 'veg-wind-0.140-c';
+
+    const groundFoliageMat = new THREE.MeshStandardMaterial({
+      map: assets?.atlasTex ?? null,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.80,
+      metalness: 0.0,
+      emissive: '#243C18',
+      emissiveIntensity: 0.28,
+    });
+    groundFoliageMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTimeUniformRef.current;
+      shader.vertexShader =
+        `uniform float uWindTime;\n` +
+        shader.vertexShader.replace('#include <begin_vertex>', buildWindVertexReplacement(0.09, false));
+    };
+    groundFoliageMat.customProgramCacheKey = () => 'veg-wind-0.090-g';
+
+    // Synchronized depth material so animated crown shadows match swaying foliage silhouettes
+    const depthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: assets?.atlasTex ?? null,
+      alphaTest: 0.45,
+    });
+    depthMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTimeUniformRef.current;
+      shader.vertexShader =
+        `uniform float uWindTime;\n` +
+        shader.vertexShader.replace('#include <begin_vertex>', buildWindVertexReplacement(0.14, true));
+    };
+    depthMat.customProgramCacheKey = () => 'veg-depth-wind-0.140-c';
+
+    return {
+      barkMat: bark,
+      palmBarkMat: palmBark,
+      treeFoliageMat,
+      treeDepthMat: depthMat,
+      groundFoliageMat,
+    };
+  }, [assets]);
+
+  useEffect(() => {
+    return () => {
+      barkMat.dispose();
+      palmBarkMat.dispose();
+      treeFoliageMat.dispose();
+      treeDepthMat.dispose();
+      groundFoliageMat.dispose();
+    };
+  }, [barkMat, palmBarkMat, treeFoliageMat, treeDepthMat, groundFoliageMat]);
+
+  // Ground-sampled natural cluster placements
+  const placements = useMemo(() => {
+    const rng = createSeededRng(3909);
+    const mult = quality === 'low' ? 0.38 : quality === 'medium' ? 0.72 : 1.0;
+
+    const raycaster = new THREE.Raycaster();
+    const rayOrigin = new THREE.Vector3();
+    const rayDir = new THREE.Vector3(0, -1, 0);
+    const islandRoot = assets?.islandRoot ?? null;
+
+    const sampleGroundY = (x: number, z: number, fallbackY: number): number => {
+      if (!islandRoot) return fallbackY;
+      rayOrigin.set(x, 18.0, z);
+      raycaster.set(rayOrigin, rayDir);
+      const hits = raycaster.intersectObject(islandRoot, true);
+      if (hits.length > 0 && hits[0].point.y > 0.5 && hits[0].point.y < 6.5) {
+        return hits[0].point.y;
+      }
+      return fallbackY;
+    };
+
+    const buckets: Record<string, Placement[]> = {
+      Palm_A: [],
+      Palm_B: [],
+      Palm_C: [],
+      Broadleaf_A: [],
+      Broadleaf_B: [],
+      Broadleaf_C: [],
+      Cypress_A: [],
+      Cypress_B: [],
+      Shrub_A: [],
+      Shrub_B: [],
+      Fern_Cluster: [],
+      Tropical_Plant: [],
+      Wildflower_Cluster: [],
+      Grass_Clump: [],
+      Hanging_Ivy: [],
+    };
+
+    const addCluster = (cx: number, cz: number, kind: 'grove' | 'palm_coast' | 'garden', fixedY?: number) => {
+      const cy = fixedY ?? sampleGroundY(cx, cz, 2.22);
+
+      if (kind === 'garden') {
+        const sVariant = rng() > 0.5 ? 'Shrub_A' : 'Shrub_B';
+        buckets[sVariant].push({ x: cx, y: cy, z: cz, scale: 0.75 + rng() * 0.35, rotY: rng() * Math.PI * 2 });
+        buckets['Fern_Cluster'].push({
+          x: cx + (rng() - 0.5) * 1.4,
+          y: cy,
+          z: cz + (rng() - 0.5) * 1.6,
+          scale: 0.75 + rng() * 0.4,
+          rotY: rng() * Math.PI * 2,
+        });
+        buckets['Wildflower_Cluster'].push({
+          x: cx + (rng() - 0.5) * 1.3,
+          y: cy,
+          z: cz + (rng() - 0.5) * 1.8,
+          scale: 0.8 + rng() * 0.45,
+          rotY: rng() * Math.PI * 2,
+        });
+        if (rng() > 0.45) {
+          buckets['Tropical_Plant'].push({
+            x: cx + (rng() - 0.5) * 1.1,
+            y: cy,
+            z: cz + (rng() - 0.5) * 1.2,
+            scale: 0.75 + rng() * 0.35,
+            rotY: rng() * Math.PI * 2,
+          });
+        }
+        return;
+      }
+
+      if (kind === 'palm_coast') {
+        const pKey = (['Palm_A', 'Palm_B', 'Palm_C'] as const)[Math.floor(rng() * 3)];
+        buckets[pKey].push({ x: cx, y: cy - 0.14, z: cz, scale: 0.88 + rng() * 0.32, rotY: rng() * Math.PI * 2 });
+        const underCount = quality === 'low' ? 1 : 3;
+        for (let k = 0; k < underCount; k++) {
+          const ox = cx + (rng() - 0.5) * 3.6;
+          const oz = cz + (rng() - 0.5) * 3.6;
+          if (!isProtectedCorridor(ox, oz)) {
+            const oy = fixedY ?? sampleGroundY(ox, oz, cy);
+            buckets[k === 0 ? 'Tropical_Plant' : 'Fern_Cluster'].push({
+              x: ox,
+              y: oy - 0.06,
+              z: oz,
+              scale: 0.85 + rng() * 0.45,
+              rotY: rng() * Math.PI * 2,
+            });
+          }
+        }
+        return;
+      }
+
+      const isCy = rng() > 0.62;
+      const tKey = isCy
+        ? rng() > 0.5
+          ? 'Cypress_A'
+          : 'Cypress_B'
+        : (['Broadleaf_A', 'Broadleaf_B', 'Broadleaf_C'] as const)[Math.floor(rng() * 3)];
+      buckets[tKey].push({ x: cx, y: cy - 0.18, z: cz, scale: 0.9 + rng() * 0.45, rotY: rng() * Math.PI * 2 });
+
+      const subCount = Math.max(1, Math.round(3 * mult));
+      for (let k = 0; k < subCount; k++) {
+        const ang = rng() * Math.PI * 2;
+        const d = 1.6 + rng() * 2.8;
+        const sx = cx + Math.cos(ang) * d;
+        const sz = cz + Math.sin(ang) * d;
+        if (isProtectedCorridor(sx, sz)) continue;
+        const sy = sampleGroundY(sx, sz, cy);
+        buckets[rng() > 0.5 ? 'Shrub_A' : 'Shrub_B'].push({
+          x: sx,
+          y: sy - 0.06,
+          z: sz,
+          scale: 0.85 + rng() * 0.55,
+          rotY: rng() * Math.PI * 2,
+        });
+        if (rng() > 0.35) {
+          const fx = sx + (rng() - 0.5) * 1.4;
+          const fz = sz + (rng() - 0.5) * 1.4;
+          const fy = sampleGroundY(fx, fz, sy);
+          buckets[rng() > 0.45 ? 'Fern_Cluster' : 'Wildflower_Cluster'].push({
+            x: fx,
+            y: fy - 0.05,
+            z: fz,
+            scale: 0.8 + rng() * 0.45,
+            rotY: rng() * Math.PI * 2,
+          });
+        }
+      }
+    };
+
+    // 1. Courtyard Raised Planting Beds
+    for (const side of [-1, 1]) {
+      const bedCount = quality === 'low' ? 3 : 6;
+      for (let i = 0; i < bedCount; i++) {
+        const bz = 5.5 + (i / Math.max(1, bedCount - 1)) * 20.5;
+        addCluster(side * 8.45, bz, 'garden', 2.62);
+      }
+    }
+
+    // 2. Hero Island Natural Groves (grounded to actual island surface)
+    const groveTarget = Math.round(38 * mult);
+    let tries = 0;
+    while (
+      buckets.Broadleaf_A.length +
+        buckets.Broadleaf_B.length +
+        buckets.Broadleaf_C.length +
+        buckets.Cypress_A.length +
+        buckets.Cypress_B.length <
+        groveTarget &&
+      tries < 500
+    ) {
+      tries++;
+      const ang = rng() * Math.PI * 2;
+      const dist = 13.0 + Math.pow(rng(), 0.78) * 32.0;
+      const x = Math.cos(ang) * dist;
+      const z = Math.sin(ang) * dist;
+      if (isProtectedCorridor(x, z)) continue;
+      addCluster(x, z, 'grove');
+    }
+
+    // 3. Bridge Abutment & Hero Island Coastal Coconut Palms
+    const palmSpots: [number, number, number?][] = [
+      [-10.5, -24.5],
+      [2.5, -22.5],
+      [20.5, 16.0],
+      [-21.0, 21.0],
+      [18.5, -15.0],
     ];
-    for (const b of blades) {
-      const ca = Math.cos(b.ang);
-      const sa = Math.sin(b.ang);
-      const lx = -sa * b.w;
-      const lz = ca * b.w;
-      const rx = sa * b.w;
-      const rz = -ca * b.w;
-      const tx = ca * b.lean;
-      const tz = sa * b.lean;
-      verts.push(lx, 0, lz, rx, 0, rz, tx, b.h, tz);
-      uvs.push(0, 0, 1, 0, 0.5, 1);
-    }
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geom.computeVertexNormals();
-    return geom;
-  }, []);
-  const bushMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#587547', roughness: 0.88 }),
-    []
-  );
-  const blossomMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ roughness: 0.78 }),
-    []
-  );
-
-  const handleGrassBeforeCompile = (shader: THREE.WebGLProgramParametersWithUniforms) => {
-    shader.uniforms.uWindTime = { value: 0 };
-    windShaderRef.current = shader as unknown as { uniforms: { uWindTime: { value: number } } };
-    shader.vertexShader =
-      `uniform float uWindTime;\n` +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        float tipMask = clamp(position.y / 0.95, 0.0, 1.0);
-        float sway = sin(uWindTime * 1.8 + instanceMatrix[3][0] * 0.4 + instanceMatrix[3][2] * 0.35) * 0.14;
-        transformed.x += sway * tipMask * tipMask;
-        transformed.z += sway * 0.4 * tipMask * tipMask;`
-      );
-  };
-
-  const { cypressTrees, broadleafTrees, bushes, blossoms, grassTufts } = useMemo(() => {
-    const rng = createSeededRng(5521);
-    const maxTrees = quality === 'low' ? 24 : quality === 'medium' ? 52 : 78;
-    const maxBushes = quality === 'low' ? 28 : quality === 'medium' ? 60 : 96;
-    const maxBlossoms = quality === 'low' ? 18 : quality === 'medium' ? 42 : 72;
-    const maxGrass = quality === 'low' ? 140 : quality === 'medium' ? 380 : 680;
-
-    const placed: TreePlacement[] = [];
-    let attempts = 0;
-    while (placed.length < maxTrees && attempts < maxTrees * 14) {
-      attempts++;
-      const angle = rng() * Math.PI * 2;
-      const dist = 11.5 + Math.pow(rng(), 0.72) * 23.0;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-
-      // Keep the camera approach, courtyard planting beds, viaduct causeway, and archway corridor clear
-      if (Math.abs(x) < 10.6 && z > -22 && z < 34) continue;
-      if (Math.abs(x) < 16.0 && z > -8 && z < 4.5) continue;
-      if (x > 14.0 && z > 3.0 && z < 16.0) continue;
-
-      placed.push({
-        x,
-        y: 2.35 + (rng() - 0.5) * 0.45,
-        z,
-        scale: 0.9 + rng() * 0.85,
-        rotY: rng() * Math.PI * 2,
-        kind: rng() > 0.45 ? 'cypress' : 'broadleaf',
-      });
+    const palmLimit = quality === 'low' ? 3 : palmSpots.length;
+    for (let i = 0; i < palmLimit; i++) {
+      const [px, pz, py] = palmSpots[i];
+      addCluster(px, pz, 'palm_coast', py);
     }
 
-    const placedBushes: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number }[] = [];
-    for (let i = 0; i < maxBushes; i++) {
-      const isForegroundFrame = i < 24;
-      let x = 0;
-      let z = 0;
-      if (isForegroundFrame) {
-        const side = i % 2 === 0 ? -1 : 1;
-        x = side * (10.4 + rng() * 3.8);
-        z = 3.0 + rng() * 18.0;
-      } else {
-        const angle = rng() * Math.PI * 2;
-        const dist = 10.8 + rng() * 22.0;
-        x = Math.cos(angle) * dist;
-        z = Math.sin(angle) * dist;
-        if (Math.abs(x) < 10.6 && z > -22 && z < 30) continue;
-        if (x > 14.5 && z > 3.0 && z < 16.0) continue;
-      }
-      const base = 0.72 + rng() * 0.88;
-      placedBushes.push({
-        x,
-        y: isForegroundFrame ? 1.85 + (1 - Math.min(1, z / 22)) * 0.65 : 2.5,
-        z,
-        sx: base * (1.05 + rng() * 0.45),
-        sy: base * (0.58 + rng() * 0.3),
-        sz: base * (1.05 + rng() * 0.45),
-        ry: rng() * Math.PI * 2,
-      });
-    }
-
-    const palette = ['#D98B6A', '#D6B668', '#C997B3', '#6E9AC4', '#E5C67E'];
-    const placedBlossoms: BlossomPlacement[] = [];
-    for (let i = 0; i < maxBlossoms; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const nearStairs = i < maxBlossoms * 0.65;
-      const x = nearStairs ? side * (5.6 + rng() * 4.8) : (rng() - 0.5) * 44;
-      const z = nearStairs ? 2.4 + rng() * 18.0 : -14 + rng() * 34;
-      if (!nearStairs && Math.abs(x) < 7.0 && z > -14 && z < 22) continue;
-      placedBlossoms.push({
-        x,
-        y: nearStairs ? 2.2 + (1 - Math.min(1, z / 22)) * 0.6 : 2.65 + rng() * 0.25,
-        z,
-        scale: 0.7 + rng() * 0.85,
-        colorHex: palette[Math.floor(rng() * palette.length)],
-      });
-    }
-
-    const placedGrass: { x: number; y: number; z: number; scale: number; ry: number; colorHex: string }[] = [];
+    // 4. Ground-sampled Grass Clumps
+    const grassCount = Math.round(300 * mult);
     const grassPalette = ['#7C965E', '#8EA86B', '#6A8650', '#9BB373'];
-    for (let i = 0; i < maxGrass; i++) {
-      const nearStairs = i < maxGrass * 0.35;
-      let x = 0;
-      let z = 0;
-      if (nearStairs) {
-        const side = i % 2 === 0 ? -1 : 1;
-        x = side * (7.6 + rng() * 6.5);
-        z = 1.5 + rng() * 24.0;
-      } else {
-        const angle = rng() * Math.PI * 2;
-        const dist = 9.0 + Math.pow(rng(), 0.75) * 32.0;
-        x = Math.cos(angle) * dist;
-        z = Math.sin(angle) * dist;
-        if (Math.abs(x) < 7.6 && z > -16 && z < 34) continue;
-        if (x > 18.0 && z > 3.0 && z < 18.0) continue;
-      }
-      placedGrass.push({
-        x,
-        y: nearStairs ? 1.85 + (1 - Math.min(1, z / 22)) * 0.65 : 2.38 + (rng() - 0.5) * 0.25,
-        z,
-        scale: 0.75 + rng() * 0.9,
-        ry: rng() * Math.PI * 2,
+    for (let i = 0; i < grassCount; i++) {
+      const ang = rng() * Math.PI * 2;
+      const dist = 11.2 + Math.pow(rng(), 0.75) * 34.0;
+      const gx = Math.cos(ang) * dist;
+      const gz = Math.sin(ang) * dist;
+      if (isProtectedCorridor(gx, gz)) continue;
+      const gy = sampleGroundY(gx, gz, 2.18);
+      buckets.Grass_Clump.push({
+        x: gx,
+        y: gy - 0.06,
+        z: gz,
+        scale: 0.75 + rng() * 0.85,
+        rotY: rng() * Math.PI * 2,
         colorHex: grassPalette[Math.floor(rng() * grassPalette.length)],
       });
     }
 
-    return {
-      cypressTrees: placed.filter((t) => t.kind === 'cypress'),
-      broadleafTrees: placed.filter((t) => t.kind === 'broadleaf'),
-      bushes: placedBushes,
-      blossoms: placedBlossoms,
-      grassTufts: placedGrass,
-    };
-  }, [quality]);
-
-  useEffect(() => {
-    const dummy = new THREE.Object3D();
-
-    if (cyTrunkRef.current && cyCanopyRef.current) {
-      for (let i = 0; i < cypressTrees.length; i++) {
-        const t = cypressTrees[i];
-        dummy.position.set(t.x, t.y, t.z);
-        dummy.rotation.set(0, t.rotY, 0);
-        dummy.scale.setScalar(t.scale);
-        dummy.updateMatrix();
-        cyTrunkRef.current.setMatrixAt(i, dummy.matrix);
-        cyCanopyRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      cyTrunkRef.current.instanceMatrix.needsUpdate = true;
-      cyCanopyRef.current.instanceMatrix.needsUpdate = true;
+    // 5. Cliff-edge & Bridge Abutment Hanging Ivy
+    const ivySpots: [number, number, number, number][] = [
+      [-8.5, 2.0, -25.5, 0.56],
+      [-1.0, 2.0, -21.5, 0.56],
+      [25.0, 1.5, 15.0, 0.8],
+      [-24.0, 1.5, 14.0, -0.7],
+      [16.0, 1.5, 24.0, 0.3],
+    ];
+    for (const [ix, iy, iz, ry] of ivySpots) {
+      buckets.Hanging_Ivy.push({ x: ix, y: iy, z: iz, scale: 1.0, rotY: ry });
     }
 
-    if (blTrunkRef.current && blCanopyRef.current) {
-      for (let i = 0; i < broadleafTrees.length; i++) {
-        const t = broadleafTrees[i];
-        dummy.position.set(t.x, t.y, t.z);
-        dummy.rotation.set(0, t.rotY, 0);
-        dummy.scale.setScalar(t.scale);
-        dummy.updateMatrix();
-        blTrunkRef.current.setMatrixAt(i, dummy.matrix);
-        blCanopyRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      blTrunkRef.current.instanceMatrix.needsUpdate = true;
-      blCanopyRef.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [cypressTrees, broadleafTrees, cypressParts, broadleafParts]);
+    return buckets;
+  }, [assets, quality]);
 
   useEffect(() => {
+    if (!assets) return;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
 
-    if (bushRef.current) {
-      bushes.forEach((b, i) => {
-        dummy.position.set(b.x, b.y, b.z);
-        dummy.rotation.set(0, b.ry, 0);
-        dummy.scale.set(b.sx, b.sy, b.sz);
+    const applyList = (meshKey: string, list: Placement[]) => {
+      const mesh = meshRefs.current[meshKey];
+      if (!mesh) return;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.setScalar(p.scale);
         dummy.updateMatrix();
-        bushRef.current!.setMatrixAt(i, dummy.matrix);
-      });
-      bushRef.current.instanceMatrix.needsUpdate = true;
-    }
-
-    if (blossomRef.current) {
-      blossoms.forEach((bl, i) => {
-        dummy.position.set(bl.x, bl.y, bl.z);
-        dummy.rotation.set(i * 0.4, i * 0.9, 0);
-        dummy.scale.set(bl.scale * 1.15, bl.scale * 0.75, bl.scale * 1.15);
-        dummy.updateMatrix();
-        blossomRef.current!.setMatrixAt(i, dummy.matrix);
-        color.set(bl.colorHex);
-        blossomRef.current!.setColorAt(i, color);
-      });
-      blossomRef.current.instanceMatrix.needsUpdate = true;
-      if (blossomRef.current.instanceColor) {
-        blossomRef.current.instanceColor.needsUpdate = true;
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (p.colorHex) {
+          color.set(p.colorHex);
+          mesh.setColorAt(i, color);
+        }
       }
-    }
-
-    if (grassRef.current) {
-      grassTufts.forEach((g, i) => {
-        dummy.position.set(g.x, g.y, g.z);
-        dummy.rotation.set(0, g.ry, 0);
-        dummy.scale.setScalar(g.scale);
-        dummy.updateMatrix();
-        grassRef.current!.setMatrixAt(i, dummy.matrix);
-        color.set(g.colorHex);
-        grassRef.current!.setColorAt(i, color);
-      });
-      grassRef.current.instanceMatrix.needsUpdate = true;
-      if (grassRef.current.instanceColor) {
-        grassRef.current.instanceColor.needsUpdate = true;
-      }
-    }
-  }, [bushes, blossoms, grassTufts]);
-
-  useEffect(() => {
-    return () => {
-      bushGeom.dispose();
-      blossomGeom.dispose();
-      grassGeom.dispose();
-      bushMat.dispose();
-      blossomMat.dispose();
+      mesh.count = list.length;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
-  }, [bushGeom, blossomGeom, grassGeom, bushMat, blossomMat]);
+
+    for (const key of ['Palm_A', 'Palm_B', 'Palm_C', 'Broadleaf_A', 'Broadleaf_B', 'Broadleaf_C', 'Cypress_A', 'Cypress_B']) {
+      applyList(`${key}_Trunk`, placements[key]);
+      applyList(`${key}_Foliage`, placements[key]);
+    }
+    for (const key of ['Shrub_A', 'Shrub_B', 'Fern_Cluster', 'Tropical_Plant', 'Wildflower_Cluster', 'Grass_Clump', 'Hanging_Ivy']) {
+      applyList(key, placements[key]);
+    }
+  }, [assets, placements]);
 
   const timeRef = useRef(0);
-  useFrame((_, rawDelta) => {
-    if (storyStore.getReducedMotion()) return;
-    timeRef.current += Math.min(Math.max(rawDelta, 0), 0.1);
-    if (windShaderRef.current) {
-      windShaderRef.current.uniforms.uWindTime.value = timeRef.current;
+  const courtyardAnchor = useMemo(() => new THREE.Vector3(0, 2.35, 6), []);
+
+  useFrame(({ camera }, rawDelta) => {
+    if (!storyStore.getReducedMotion()) {
+      timeRef.current += Math.min(Math.max(rawDelta, 0), 0.1);
+      windTimeUniformRef.current.value = timeRef.current;
     }
-    if (canopyGroupRef.current) {
-      canopyGroupRef.current.rotation.z = Math.sin(timeRef.current * 0.65) * 0.004;
+
+    if (groundGroupRef.current) {
+      const dist = camera.position.distanceTo(courtyardAnchor);
+      groundGroupRef.current.visible = storyStore.getProgress() <= 0.19 && dist < 66;
     }
   });
 
+  if (!assets) return null;
+
+  const treePairs = ['Palm_A', 'Palm_B', 'Palm_C', 'Broadleaf_A', 'Broadleaf_B', 'Broadleaf_C', 'Cypress_A', 'Cypress_B'];
+  const groundKeys = ['Shrub_A', 'Shrub_B', 'Fern_Cluster', 'Tropical_Plant', 'Wildflower_Cluster', 'Grass_Clump', 'Hanging_Ivy'];
+
   return (
-    <group name="hero-flora">
-      <group ref={canopyGroupRef}>
-        {cypressParts && (
-          <>
+    <group name="hero-flora-v2">
+      {treePairs.map((key) => {
+        const list = placements[key];
+        const tGeom = assets.geoms[`${key}_Trunk`];
+        const fGeom = assets.geoms[`${key}_Foliage`];
+        if (!list.length || !tGeom || !fGeom) return null;
+        const isPalm = key.startsWith('Palm');
+        return (
+          <React.Fragment key={key}>
             <instancedMesh
-              ref={cyTrunkRef}
-              args={[cypressParts.trunkGeom, cypressParts.trunkMat, cypressTrees.length]}
-              castShadow
-              receiveShadow
+              ref={(el) => {
+                meshRefs.current[`${key}_Trunk`] = el;
+              }}
+              args={[tGeom, isPalm ? palmBarkMat : barkMat, list.length]}
+              castShadow={quality !== 'low'}
+              receiveShadow={quality !== 'low'}
+              frustumCulled={false}
             />
             <instancedMesh
-              ref={cyCanopyRef}
-              args={[cypressParts.canopyGeom, cypressParts.canopyMat, cypressTrees.length]}
-              castShadow
-              receiveShadow
+              ref={(el) => {
+                meshRefs.current[`${key}_Foliage`] = el;
+              }}
+              args={[fGeom, treeFoliageMat, list.length]}
+              customDepthMaterial={treeDepthMat}
+              castShadow={quality === 'high'}
+              receiveShadow={quality !== 'low'}
+              frustumCulled={false}
             />
-          </>
-        )}
-        {broadleafParts && (
-          <>
+          </React.Fragment>
+        );
+      })}
+
+      <group ref={groundGroupRef}>
+        {groundKeys.map((key) => {
+          const list = placements[key];
+          const geom = assets.geoms[key];
+          if (!list.length || !geom) return null;
+          return (
             <instancedMesh
-              ref={blTrunkRef}
-              args={[broadleafParts.trunkGeom, broadleafParts.trunkMat, broadleafTrees.length]}
-              castShadow
-              receiveShadow
+              key={key}
+              ref={(el) => {
+                meshRefs.current[key] = el;
+              }}
+              args={[geom, groundFoliageMat, list.length]}
+              castShadow={false}
+              receiveShadow={quality !== 'low'}
+              frustumCulled={false}
             />
-            <instancedMesh
-              ref={blCanopyRef}
-              args={[broadleafParts.canopyGeom, broadleafParts.canopyMat, broadleafTrees.length]}
-              castShadow
-              receiveShadow
-            />
-          </>
-        )}
+          );
+        })}
       </group>
-      <instancedMesh ref={bushRef} args={[shrubGeometry, bushMat, bushes.length]} castShadow={quality === 'high'} receiveShadow={quality !== 'low'} />
-      <instancedMesh ref={blossomRef} args={[blossomGeom, blossomMat, blossoms.length]} />
-      <instancedMesh ref={grassRef} args={[grassGeom, undefined, grassTufts.length]}>
-        <meshStandardMaterial
-          ref={grassMatRef}
-          color="#839E63"
-          roughness={0.88}
-          side={THREE.DoubleSide}
-          onBeforeCompile={handleGrassBeforeCompile}
-        />
-      </instancedMesh>
     </group>
   );
 };

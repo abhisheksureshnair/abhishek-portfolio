@@ -121,6 +121,7 @@ const KingdomWorldContent: React.FC<{ quality: QualityTier }> = ({ quality }) =>
   useEffect(() => {
     let active = true;
     Promise.all([
+      loadStoryGlb('/story/models/vegetation-library-v2.glb'),
       loadStoryGlb('/story/models/origins-academy-village.glb'),
       loadStoryGlb('/story/models/experience-citadel.glb'),
       loadStoryGlb('/story/models/knowledge-isles.glb'),
